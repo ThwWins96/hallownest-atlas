@@ -45,6 +45,9 @@ const glyphs={
  pin:'M12 22Q3 13 4 9a8 8 0 1 1 16 0q0 5-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  layers:'m2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5',
  out:'M14 4h6v6M20 4 9 15M10 5H4v15h15v-6',
- panel:'M2 4h20v16H2Zm7 0v16'
+ panel:'M2 4h20v16H2Zm7 0v16',
+ eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-8 6L20 3',
+ flag:'M5 21V4m0 1h12l-2 4 2 4H5',
+ checklist:'M9 6h11M9 12h11M9 18h11M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17'
 };
 function icon(n,size=20){return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+glyphs[n]+'"/></svg>'}

@@ -88,7 +88,16 @@ dialog{width:min(435px,92vw);padding:24px;color:inherit;border-radius:18px;max-h
 .groupBack:hover{background:#232231}
 #onMap{flex:0 0 auto;padding:7px 11px;color:#f0d5a5;background:#f4dbaa0e;border-color:#f1d39c33;gap:5px}
 #layers button{padding:9px;gap:5px}
-#layers button:last-child.active{color:#a6e6df;background:#84dfcf12;box-shadow:inset 0 0 0 1px #8adcca48}
+#layers [data-cmd="layer:f"].active{color:#a6e6df;background:#84dfcf12;box-shadow:inset 0 0 0 1px #8adcca48}
+#layers [data-cmd="hide-done"].active{color:#ff9ba6;background:#ea526318;box-shadow:inset 0 0 0 1px #ea526355}
+#stage.pinning{cursor:crosshair}#tools .active{color:var(--gold);background:#e3c18f22}
+.miss-tag{display:inline-grid;place-items:center;font:700 10px/1 system-ui;font-style:normal;width:15px;height:15px;border-radius:4px;background:#f8b66624;color:#ffd08a;border:1px solid #f8b66666;margin-left:6px;vertical-align:middle}
+.pin.custom i{border-radius:6px;background:#1a1526;box-shadow:0 0 0 1.5px #121019,0 0 10px color-mix(in srgb,var(--c) 55%,transparent)}
+.pin-form{display:flex;flex-direction:column;gap:12px}
+.pin-form label{display:flex;flex-direction:column;gap:5px}
+.pin-form input,.pin-form textarea{background:#090913;border:1px solid #ffffff22;border-radius:8px;padding:8px 10px;color:var(--paper);font:inherit;outline:none;resize:vertical}
+.pin-form input:focus,.pin-form textarea:focus{border-color:var(--gold)}
+.swatches{display:flex;gap:8px}.swatch{width:24px;height:24px;border-radius:50%;border:2px solid transparent}.swatch.on{border-color:white;transform:scale(1.12)}
 .pin{width:24px;height:24px;filter:drop-shadow(0 1px 2px #040312)}
 .pin i{width:21px;height:21px;border:1px solid var(--c);box-shadow:0 0 0 1.5px #121019,0 0 7px #000a}
 .pin i:after{bottom:-3px;width:4px;height:4px;border:0}
