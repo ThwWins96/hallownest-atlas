@@ -105,6 +105,11 @@ dialog{width:min(435px,92vw);padding:24px;color:inherit;border-radius:18px;max-h
 .quick-toggles button.active{color:var(--gold);background:#e3c18f18;border-color:#e3c18f44}
 .quick-toggles button.reset-f{color:#ff9ba6;background:#ea526314;border-color:#ea526338;margin-left:auto}
 .spoiler{filter:blur(4.5px);transition:filter .15s}.entry:hover .spoiler,.spoiler:focus-within{filter:none}
+.detail p.cond{gap:6px;margin:6px 0;font-size:13px;color:#d8d0c4}
+.recent-list{max-height:175px;overflow-y:auto;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:0 8px}
+.hi-contrast .pin i{width:25px;height:25px;border-width:2px;box-shadow:0 0 0 2px #0b0a12,0 0 12px var(--c)}
+.hi-contrast .pin.dot i{width:12px;height:12px;border-width:1.5px;border-color:#fff}
+.hi-contrast .pin.compact i{width:21px;height:21px}
 .pin{width:24px;height:24px;filter:drop-shadow(0 1px 2px #040312)}
 .pin i{width:21px;height:21px;border:1px solid var(--c);box-shadow:0 0 0 1.5px #121019,0 0 7px #000a}
 .pin i:after{bottom:-3px;width:4px;height:4px;border:0}
