@@ -98,6 +98,13 @@ dialog{width:min(435px,92vw);padding:24px;color:inherit;border-radius:18px;max-h
 .pin-form input,.pin-form textarea{background:#090913;border:1px solid #ffffff22;border-radius:8px;padding:8px 10px;color:var(--paper);font:inherit;outline:none;resize:vertical}
 .pin-form input:focus,.pin-form textarea:focus{border-color:var(--gold)}
 .swatches{display:flex;gap:8px}.swatch{width:24px;height:24px;border-radius:50%;border:2px solid transparent}.swatch.on{border-color:white;transform:scale(1.12)}
+.zoom-read{font:600 10px/1 system-ui;color:var(--gold);padding:4px 0;text-align:center;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;user-select:none}
+#tools .has-badge{position:relative}#tools .has-badge em{position:absolute;top:4px;right:4px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:#a83250;color:#fff;font:600 9px/14px system-ui;font-style:normal}
+.quick-toggles{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.quick-toggles button{border-radius:7px;background:#ffffff07;font-size:11px;color:#bdb8c8;padding:5px 8px;border:1px solid #ffffff12}
+.quick-toggles button.active{color:var(--gold);background:#e3c18f18;border-color:#e3c18f44}
+.quick-toggles button.reset-f{color:#ff9ba6;background:#ea526314;border-color:#ea526338;margin-left:auto}
+.spoiler{filter:blur(4.5px);transition:filter .15s}.entry:hover .spoiler,.spoiler:focus-within{filter:none}
 .pin{width:24px;height:24px;filter:drop-shadow(0 1px 2px #040312)}
 .pin i{width:21px;height:21px;border:1px solid var(--c);box-shadow:0 0 0 1.5px #121019,0 0 7px #000a}
 .pin i:after{bottom:-3px;width:4px;height:4px;border:0}
