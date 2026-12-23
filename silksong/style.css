@@ -97,7 +97,8 @@ dialog{width:min(435px,92vw);padding:24px;color:inherit;border-radius:18px;max-h
 .pin.compact i:after{display:none}
 .pin.dot i{width:8px;height:8px;background:var(--c);border-color:#fff6}
 .pin.dot.checked i{background:#7bdfb3}
-.pin.chosen i{width:23px;height:23px;outline-offset:3px}
+.pin.chosen i{width:23px;height:23px;outline-offset:3px;animation:pinPulse 1.8s ease-in-out infinite}
+@keyframes pinPulse{0%,100%{box-shadow:0 0 0 1.5px #121019,0 0 10px var(--c)}50%{box-shadow:0 0 0 3px #121019,0 0 20px var(--c),0 0 0 6px color-mix(in srgb,var(--c) 35%,transparent)}}
 .pin em{width:auto;min-width:12px;height:12px;padding:0 2px;border-radius:8px;top:-1px;right:-3px;font:600 9px/12px system-ui;background:#91334d;box-shadow:0 0 0 1px #181623}
 .pin span,.pin.compact:not(.quiet) span{top:calc(100% + 1px);font-size:12px;max-width:min(255px,64vw);width:max-content;white-space:normal}
 .pin:hover span,.pin:focus-visible span,.pin.chosen span{top:calc(100% + 5px);padding:5px 8px}
@@ -128,6 +129,11 @@ dialog .entry button{background:none;border:0;padding:6px 2px}
  #layers button svg,.tabs button:not(.dismiss) svg,#mobile button svg{display:none}
  #mobile button{font-size:12px;gap:1px}
 }
+dialog h3{font-size:12px;color:var(--gold);text-transform:uppercase;letter-spacing:.11em;margin:18px 0 8px}
+.prog-row{margin:8px 0}.prog-row .stats{margin:0 0 5px}
+.nearby-actions{margin:0 0 10px}.nearby-list{max-height:56dvh;overflow-y:auto;padding-right:4px}
+dialog .danger{color:#ff9ba6;border-color:#ea526344;background:#ea526312;margin-left:auto}
+dialog .danger.armed{color:#fff;background:#b0283d;border-color:#ff7b8a}
 @media(min-width:591px) and (max-width:820px) and (max-height:530px){
  #layers{bottom:62px}
  #mobile{width:320px;left:50%;transform:translateX(-50%)}
