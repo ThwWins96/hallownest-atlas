@@ -1,12 +1,12 @@
-const CACHE = 'pharloom-atlas-v6';
+const CACHE = 'pharloom-atlas-v7';
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=6',
+  './style.css?v=7',
   './world.js?v=2',
   './finds.js?v=4',
   './icons.js?v=6',
-  './atlas.js?v=6',
+  './atlas.js?v=7',
   './seal.svg',
   './Clean.webp',
   './Ruin_Clean.webp',
