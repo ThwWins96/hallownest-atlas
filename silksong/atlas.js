@@ -1,12 +1,14 @@
 'use strict';
 const $=s=>document.querySelector(s), stage=$('#stage'),side=$('#side'),rows=$('#rows'),dialog=$('#dialog'),key='pharloom.atlas.v1';
-const all=[...areas,...quests,...bells],by=Object.fromEntries(all.map(d=>[d.id,d]));
+const all=[...areas,...quests,...bells,...finds],by=Object.fromEntries(all.map(d=>[d.id,d]));
 const colors={leaf:'#9bdf9d',home:'#f0cf9f',skull:'#eee3cd',fire:'#ffad70',wind:'#cedf85',blades:'#ff8585',moon:'#96dbdf',bell:'#ffce79',spiral:'#e2a386',peak:'#a8c9ff',weave:'#c3a8ff',drop:'#83bddc',tower:'#edca81',gate:'#efd9a4',cog:'#edd58f',book:'#fbb877',crown:'#d7c4ff',wave:'#7de0e3',scroll:'#ff95a6'};
 const cats=[['Странствия','Wayfarer'],['Сбор','Gather'],['Охота','Hunt'],['Большая охота','Grand Hunt'],['Пожертвования','Donate'],['Доставки','Delivery'],['Особые','Unique'],['Сюжет','Story']];
 const mq=matchMedia('(max-width:820px)'),small=()=>mq.matches;
 let saved={};try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
 let L=saved.lang===1?1:0, act=[1,2,3].includes(saved.act)?saved.act:1,done=new Set((Array.isArray(saved.done)?saved.done:[]).filter(id=>by[id])),tab='a',selected=null,hide=small(),filter=0,cat=-1,query='',panX=0,panY=0,zoom=1,min=1,activePoint=0,back=[],prevScroll=0;
-const vis={a:true,q:false,b:false},tr=(r,e)=>L?e:r,title=d=>d.title[L],region=d=>by[d.area]||d,actLabel=a=>tr('Акт ','Act ')+['','I','II','III'][a],tabName=t=>t==='a'?tr('Локации','Areas'):tr('Задания','Quests'),eligible=d=>d.a<=act,kind=d=>d.cat==null?d.id[0]:'q',ic=d=>d.ic||(d.cat===7?'crown':'scroll'),col=d=>colors[ic(d)],count=list=>list.filter(d=>done.has(d.id)).length+' / '+list.length;
+by.q12.pts=[[1061.25,218.65]];
+let forceFinds=false;
+const vis={a:true,q:false,b:false,f:true},tr=(r,e)=>L?e:r,title=d=>d.title[L],region=d=>by[d.area]||d,actLabel=a=>tr('Акт ','Act ')+['','I','II','III'][a],tabName=t=>t==='f'?tr('Находки','Finds'):t==='a'?tr('Локации','Areas'):tr('Задания','Quests'),eligible=d=>d.a<=act,kind=d=>d.cat==null?d.id[0]:'q',ic=d=>d.ic||(d.cat===7?'crown':'scroll'),col=d=>d.g?groups[d.g][3]:colors[ic(d)],count=list=>list.filter(d=>done.has(d.id)).length+' / '+list.length;
 const btn=(cmd,inner,tip='',cls='')=>'<button type="button" data-cmd="'+cmd+'" class="'+cls+'"'+(tip?' title="'+tip+'" aria-label="'+tip+'"':'')+'>'+inner+'</button>';
 const link=(url,txt,cls='')=>'<a class="'+cls+'" href="'+url+'" rel="noopener noreferrer" target="_blank">'+txt+' '+icon('out',14)+'</a>';
 const medal=(d,size=20)=>'<i class="medal" style="--c:'+col(d)+'">'+icon(ic(d),size)+'</i>';
@@ -19,8 +21,8 @@ function chrome(){
  $('#acts').innerHTML=[1,2,3].map(a=>btn('act:'+a,actLabel(a),'',act===a?'selected':'')).join('');
  $('#actions').innerHTML=btn('lang',icon('globe',17)+'<span class="'+(!L?'on':'')+'">RU</span><i>/</i><span class="'+(L?'on':'')+'">EN</span>',tr('Переключить язык','Switch language'),'lang')+btn('save',icon('save'),tr('Прогресс','Progress'))+btn('info',icon('info'),tr('О карте и источниках','About & sources'));
  $('#tools').innerHTML=btn('in',icon('plus'),tr('Приблизить','Zoom in'))+btn('out',icon('minus'),tr('Отдалить','Zoom out'))+btn('fit',icon('fit'),tr('Вся карта','Fit map'));
- $('#layers').innerHTML=['a','q','b'].map((t,i)=>btn('layer:'+t,icon(['pin','scroll','bell'][i],17)+(i===2?tr('Колокола','Bells'):tabName(t)),'',vis[t]?'active':'')).join('');
- $('#mobile').innerHTML=['a','q'].map(t=>btn('tab:'+t,icon(t==='a'?'map':'book',18)+tabName(t)+' <b>'+count((t==='a'?areas:quests).filter(eligible))+'</b>')).join('');
+ $('#layers').innerHTML=['a','q','b','f'].map((t,i)=>btn('layer:'+t,icon(['pin','scroll','bell','gem'][i],17)+(i===2?tr('Колокола','Bells'):tabName(t)),'',vis[t]?'active':'')).join('');
+ $('#mobile').innerHTML=tabs.map(t=>btn('tab:'+t,icon({a:'map',f:'gem',q:'book'}[t],16)+'<span>'+tabName(t)+'</span><b>'+count(pools[t].filter(eligible))+'</b>')).join('');
  $('#footer').innerHTML=btn('hide',icon('panel',18),tr('Панель','Panel'),'reopen');
  $('#mapimage').setAttribute('href',act===3?'Ruin_Clean.webp':'Clean.webp');
  $('#mapimage').setAttribute('clip-path',act===1?'url(#early)':'none');
@@ -31,6 +33,7 @@ function entry(d){
  return '<div class="entry '+(done.has(d.id)?'done':'')+'">'+btn('open:'+d.id,medal(d)+'<span>'+title(d)+(d.area?'<small>'+title(region(d))+'</small>':'')+'</span>')+btn('mark:'+d.id,'<i>'+(done.has(d.id)?icon('check',15):'')+'</i>',(done.has(d.id)?tr('Снять отметку','Unmark'):tr('Отметить','Mark'))+' · '+title(d),'mark')+'</div>'
 }
 function list(){
+ if(tab==='f')return findList();
  const pool=(tab==='a'?areas:quests).filter(eligible).filter(d=>tab==='a'||cat===-1||cat===8&&d.cat!==7||d.cat===cat);
  const match=pool.filter(d=>(!filter||done.has(d.id)===(filter===2))&&normalize([...d.title,...region(d).title].join(' ')).includes(normalize(query)));
  $('#stat').innerHTML=tr(tab==='a'?'Открыто':'Выполнено',tab==='a'?'Discovered':'Completed')+' <b>'+count(pool)+'</b>';
@@ -48,6 +51,33 @@ function list(){
  }
  rows.innerHTML=html||'<p class="sub">'+tr('Нет совпадений. Проверь фильтры или выбери более поздний акт.','No matches. Check filters or choose a later act.')+'</p>';
 }
+const pools={a:areas,q:quests,f:finds},tabs=['a','f','q'];
+let group='',place='',result=[],lastGroupScroll=0;
+const indexes=new Map(finds.map(d=>[d,normalize([...d.title,...region(d).title,...groups[d.g].slice(0,2)].join(' '))]));
+function findList(){
+ const term=normalize(query);
+ const pool=finds.filter(d=>eligible(d)&&(!place||place===d.area)&&(!group||group===d.g)&&indexes.get(d).includes(term));
+ result=pool.filter(d=>!filter||done.has(d.id)===(filter===2));
+ $('#stat').innerHTML=tr('Найдено','Found')+' <b>'+count(pool)+'</b>';
+ $('#meter').style.width=100*pool.filter(d=>done.has(d.id)).length/Math.max(1,pool.length)+'%';
+ const matches=new Map();
+ for(const d of result){
+  const k=group?d.area:d.g;
+  if(!matches.has(k))matches.set(k,[]);
+  matches.get(k).push(d)
+ }
+ const showItems=group||term&&result.length<100;
+ let html=group?btn('group:',icon('back',16)+groups[group][L]+' · '+result.length,'','groupBack'):'';
+ if(!showItems)html+='<div class="hrow">'+tr('Категории','Categories')+' · '+result.length+'</div>';
+ for(const [k,items] of matches){
+  const label=group?title(by[k]):groups[k][L];
+  if(showItems)html+='<div class="hrow">'+label+'</div>'+items.map(entry).join('');
+  else html+=btn('group:'+k,medal(items[0],18)+'<span>'+label+'</span><small>'+count(pool.filter(d=>d.g===k))+'</small>'+icon('next',13),'','findgroup');
+ }
+ if(!result.length)html+='<p class="sub">'+tr('Ничего не найдено. Измени фильтры или выбери другой акт.','Nothing found. Change filters or try another act.')+'</p>';
+ rows.innerHTML=html;
+ $('#onMap').innerHTML=icon('map',15)+tr('На карте','On map')+' · '+result.length;
+}
 function panel(){
  document.body.classList.toggle('wide',hide);
  side.classList.toggle('details',!!selected);
@@ -56,12 +86,83 @@ function panel(){
   head.innerHTML='<div class="hbar">'+btn('back',icon('back',17)+tr('Назад','Back'))+btn('dismiss',icon('close'),tr('Закрыть','Close'))+'</div>';
   detail();return
  }
- head.innerHTML='<div class="tabs">'+['a','q'].map(t=>btn('tab:'+t,icon(t==='a'?'map':'book',18)+tabName(t),'',tab===t?'active':'')).join('')+btn('hide',icon('close'),tr('Свернуть','Collapse'),'dismiss')+'</div><label class="search">'+icon('search',18)+'<input type="search" placeholder="'+(tab==='a'?tr('Поиск локации…','Find an area…'):tr('Задание или локация…','Quest or area…'))+'"></label><div class="stats" id="stat"></div><div class="bar"><i id="meter"></i></div><div class="filters">'+[tr('Все','All'),tr(tab==='a'?'Закрытые':'Осталось',tab==='a'?'Hidden':'To do'),tr(tab==='a'?'Открытые':'Готово',tab==='a'?'Open':'Done')].map((n,i)=>btn('filter:'+i,n,'',i===filter?'active':'')).join('')+'</div>'+(tab==='q'?'<div class="filters"><select id="category" aria-label="'+tr('Тип','Type')+'">'+[-1,7,8,0,1,2,3,4,5,6].map(i=>'<option value="'+i+'" '+(cat===i?'selected':'')+'>'+(i===-1?tr('Все типы заданий','All quest types'):i===8?tr('Все просьбы','All wishes'):cats[i][L])+'</option>').join('')+'</select></div>':'');
- const input=$('.search input');input.value=query;input.oninput=()=>{query=input.value;list();rows.scrollTop=0};
+ const finder=tab==='f';
+ const labels=[tr('Все','All'),tab==='a'?tr('Закрытые','Hidden'):tr('Осталось','To do'),tab==='a'?tr('Открытые','Open'):finder?tr('Найдено','Found'):tr('Готово','Done')];
+ const hint=tab==='a'?tr('Поиск локации…','Find an area…'):finder?tr('Предмет, враг, место…','Item, enemy, place…'):tr('Задание или локация…','Quest or area…');
+ const option=(value,label,active)=>'<option value="'+value+'" '+(active?'selected':'')+'>'+label+'</option>';
+ let options='';
+ if(tab==='q')options='<div class="filters"><select id="category" aria-label="'+tr('Тип','Type')+'">'+[-1,7,8,0,1,2,3,4,5,6].map(i=>option(i,i===-1?tr('Все типы заданий','All quest types'):i===8?tr('Все просьбы','All wishes'):cats[i][L],cat===i)).join('')+'</select></div>';
+ if(finder)options='<div class="filters"><select id="place" aria-label="'+tabName('a')+'">'+option('',tr('Все локации','All areas'),!place)+areas.filter(d=>eligible(d)&&finds.some(f=>eligible(f)&&f.area===d.id)).map(d=>option(d.id,title(d),d.id===place)).join('')+'</select><button id="onMap" data-cmd="show"></button></div>';
+ head.innerHTML='<div class="tabs">'+tabs.map(t=>btn('tab:'+t,icon({a:'map',q:'book',f:'gem'}[t],15)+tabName(t),'',tab===t?'active':'')).join('')+btn('hide',icon('close'),tr('Свернуть','Collapse'),'dismiss')+'</div><label class="search">'+icon('search',18)+'<input type="search" placeholder="'+hint+'"></label><div class="stats" id="stat"></div><div class="bar"><i id="meter"></i></div><div class="filters">'+labels.map((n,i)=>btn('filter:'+i,n,'',i===filter?'active':'')).join('')+'</div>'+options;
+ const input=$('.search input');input.value=query;
+ input.oninput=()=>{query=input.value;list();rows.scrollTop=0;if(finder){vis.f=true;chrome();paint()}};
  if($('#category'))$('#category').onchange=e=>{cat=+e.target.value;list();rows.scrollTop=0};
+ if(finder)$('#place').onchange=e=>{place=e.target.value;vis.f=true;list();rows.scrollTop=0;chrome();frameResults()};
  list()
 }
+function frameResults(){
+ if(!result.length){paint();return}
+ const xs=result.map(d=>d.x),ys=result.map(d=>d.y);
+ const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ const w=stage.clientWidth,h=stage.clientHeight-(small()?80:74);
+ zoom=Math.max(min,Math.min(6,(w-50)/Math.max(1,maxX-minX),(h-50)/Math.max(1,maxY-minY)));
+ panX=(w-(minX+maxX)*zoom)/2;panY=(h-(minY+maxY)*zoom)/2;paint()
+}
+const guides={
+ mask:['Собери четыре осколка, чтобы получить ещё одну маску.','Collect four shards to gain a mask.'],
+ spool:['Два фрагмента увеличивают запас шёлка.','Combine two fragments to extend the silk meter.'],
+ locket:['Открой меню знаков на скамейке и потрать медальон на закрытую ячейку.','At a bench, use the locket on a locked crest slot.'],
+ flea:['Прислушайся к писку. Освободи блоху и проверь караван.','Listen for squeaks. Free the flea and check the caravan.'],
+ benches:['Сядь на скамейку, чтобы сохранить точку возврата.','Rest on the bench to set your respawn point.'],
+ reelbug:['Возьми удочку. Забрось приманку в воду и вытяни добычу. Отмечено одно из мест ловли этого вида.','Equip the Linecaster. Cast into the water and reel in the catch. This is one fishing area for the species.'],
+ wall:['Проверь ударами иглы стены, пол и потолок рядом с меткой. Некоторые преграды открываются с другой стороны.','Strike nearby walls, floors and ceilings. Some barriers open from the other side.'],
+ masked:['Осмотри края комнаты и пройди за передний план. Рядом может быть разрушаемая преграда.','Check the room edges and walk behind the foreground. Look for breakable surfaces nearby.'],
+ lever:['Ударь по рычагу или активируй переключатель. Проверь ближайший проход.','Strike the lever or trigger the switch. Check the nearby passage.'],
+ silkeater:['Проверь кокон и атакуй шелкоеда.','Inspect the cocoon and attack the Silkeater.'],
+ rosary:['Осмотри ниши и уступы возле точки. Ударь по залежи или забери бусины.','Check ledges and alcoves around the pin. Strike the cache or pick up the rosaries.'],
+ shard:['Разбей залежь иглой и подбери выпавшие осколки.','Break the deposit with your needle and collect the shards.'],
+ wish:['Проверь условия связанной просьбы перед поиском цели.','Check the linked wish before looking for this objective.'],
+ bellway:['Если станция закрыта, проверь механизм оплаты у входа. Позвони в колокол, чтобы вызвать зверя.','If the station is closed, check for a toll near the entrance. Ring the bell to call the beast.'],
+ arena:['Будь готов к нескольким волнам врагов. Доступ может зависеть от задания.','Prepare for waves of enemies. A quest may be required.'],
+ vendor:['Поговори с торговцем и проверь ассортимент. По ходу игры он может измениться.','Talk to the merchant and check their stock. It may change as the story progresses.']
+};
+const notes={
+ steel:['Только в режиме «Стальная душа».','Steel Soul only.'],
+ approx:['Примерный ориентир. Точное место внутри комнаты может отличаться.','Approximate position. The exact spot inside the room may differ.'],
+ organ:['Метка у входа в орган. Внутри пройди по платформам к арене Фантома.','The pin marks the Exhaust Organ entrance. Follow the platforms inside towards Phantom’s arena.'],
+ frontier:['Пограничье на востоке Дальних полей. Поднимись с помощью шёлкового взлёта.','Frontier in the east of Far Fields. Ascend using Silk Soar.'],
+ bright:['Ищи в водах Брайтвейна. Нужен шёлковый взлёт.','Fish in Brightvein. Silk Soar is required.'],
+ frey:['Проверь у Фрея предметы для обстановки дома.','Check Frey’s home furnishings.'],
+ glitch:['Доступ в обычной игре не подтверждён.','Access in regular play is unconfirmed.'],
+ travel:['Встреча во время поездки между станциями. Отмечен один из возможных ориентиров.','Encountered while travelling between stations. One possible reference point is shown.']
+};
+const refPoints=finds.filter(d=>['benches','bellway','ventrica','boat','vendor'].includes(d.g));
+function findDetail(d){
+ const zone=region(d),status=done.has(d.id),journal=d.g==='journal',need=+d.note.slice(4);
+ const dist=r=>Math.hypot(r.x-d.x,r.y-d.y);
+ const near=refPoints.filter(r=>r!==d&&r.area===d.area&&r.a<=d.a&&r.note!=='steel').sort((a,b)=>dist(a)-dist(b))[0];
+ const origin=near||zone;
+ const dx=d.x-origin.x,dy=d.y-origin.y;
+ const direction=(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8;
+ const compass=tr(['правее','правее и ниже','ниже','левее и ниже','левее','левее и выше','выше','правее и выше'],['right','down and right','down','down and left','left','up and left','up','up and right'])[direction];
+ const route=dist(origin)<2.5?tr('Ориентир рядом — ','Nearby landmark — ')+title(origin)+'.':tr('На карте точка '+compass+' метки «'+title(origin)+'».','On the map, look '+compass+' from “'+title(origin)+'”.');
+ let lines=routes[d.id]?[routes[d.id][L],route]:[zone.desc[L],route];
+ if(notes[d.note])lines.push(notes[d.note][L]);
+ if(journal)lines.push(tr('Один из ориентиров для встречи. Место появления зависит от состояния мира.','One encounter landmark. Spawns can depend on world state.'),need?tr('Для записи в журнале нужно победить врага '+need+' раз.','Defeats needed for the journal entry — '+need+'.'):tr('Осмотри объект для записи в журнале.','Inspect the object for its journal entry.'));
+ if(d.id==='fj249')lines.push(notes.steel[L]);
+ if(d.id==='fj254')lines.push(notes.travel[L]);
+ if(guides[d.g])lines.push(guides[d.g][L]);
+ if(d.g==='shortcut'&&d.title[1].startsWith('One-Way'))lines.push(tr('Односторонний путь. Направление указано в названии.','One-way passage. Follow the direction in the title.'));
+ const related=[zone,near,by[d.quest]].filter(x=>x&&eligible(x));
+ const source=journal?'Hunter%27s_Journal_(Silksong)':({mask:'Mask_Shard_(Silksong)',flea:'Flea',spool:'Spool_Fragment',locket:'Memory_Locket',reelbug:'Reelbugs',benches:'Bench_(Silksong)',rosary:'Rosaries',bellway:'Fast_Travel_(Silksong)',ventrica:'Fast_Travel_(Silksong)'})[d.g]||zone.src;
+ rows.innerHTML='<article class="detail"><div class="box">'+medal(d,27)+'<div class="sub">'+actLabel(d.a)+' · '+groups[d.g][L]+'</div></div><h2>'+title(d)+'</h2><div class="sub">'+d.title[1-L]+' · '+title(zone)+'</div>'+
+ btn('mark:'+d.id,icon(status?'check':'plus',18)+(status?tr('Найдено','Found'):tr('Отметить находку','Mark found')),'','primary '+(status?'done':''))+
+ '<div class="box">'+btn('go:0',icon('fit',16)+tr('На карте','Locate'),'','secondary')+btn('similar:'+d.g,icon('layers',16)+tr('Все этого типа','All of this type'),'','secondary')+'</div>'+
+ '<h3>'+tr('Как добраться','How to reach')+'</h3>'+lines.map((s,i)=>'<p><b>'+(i+1)+'</b>'+s+'</p>').join('')+
+ '<h3>'+tr('Ориентиры и задания','Landmarks & quests')+'</h3>'+related.map(entry).join('')+link('https://hollowknight.wiki/w/'+source,'Hollow Knight Wiki','source')+'</article>'
+}
 function detail(){
+ if(selected.g)return findDetail(selected);
  let d=selected,typ=kind(d),status=done.has(d.id),isQ=typ==='q';
  const related=typ==='a'?[...bells,...quests].filter(x=>x.area===d.id&&eligible(x)):[];
  const loc=isQ?cats[d.cat][L]:typ==='a'?tabName('a'):tr('Святилище','Bellshrine');
@@ -75,7 +176,7 @@ function detail(){
  btn('mark:'+d.id,icon(status?'check':'plus',18)+(status?tr(isQ?'Выполнено':typ==='b'?'Активирован':'Открыто',isQ?'Completed':typ==='b'?'Activated':'Discovered'):tr(isQ?'Отметить выполненным':typ==='b'?'Активировать':'Отметить открытой',isQ?'Mark complete':typ==='b'?'Activate':'Mark discovered')),'','primary '+(status?'done':''))+
  '<h3>'+tr('На карте','On the map')+'</h3><div class="box">'+(d.area?btn('open:'+d.area,icon('map',17)+title(region(d)),'','secondary'):'')+(d.pts?.length>1?d.pts.map((_,i)=>btn('go:'+i,icon('pin',15)+(i+1),'','secondary')).join(''):btn('go:0',icon('fit',16)+tr(isQ&&!d.pts.length?'Показать область':'Показать',isQ&&!d.pts.length?'Show area':'Locate'),'','secondary'))+'</div>'+
  (d.shots?.length?'<h3>'+tr('Схемы комнат','Room maps')+'</h3><div class="box">'+d.shots.map((s,i)=>link(s,tr('Схема ','Map ')+(i+1),'shot')).join('')+'</div>':'')+
- link('https://hollowknight.wiki/w/'+d.src,'Hollow Knight Wiki','source')+(related.length?'<h3>'+tr('В этой области','In this area')+'</h3>'+related.map(entry).join(''):'')+'</article>';
+ link('https://hollowknight.wiki/w/'+d.src,'Hollow Knight Wiki','source')+(typ==='a'?btn('region:'+d.id,icon('gem',16)+tr('Находки здесь','Finds here')+' · '+finds.filter(f=>f.area===d.id&&eligible(f)).length,'','secondary'):'')+(related.length?'<h3>'+tr('В этой области','In this area')+'</h3>'+related.map(entry).join(''):'')+'</article>';
 }
 function point(d,n=0){return d.pts?.[n]||[region(d).x,region(d).y]}
 function reset(){
@@ -88,7 +189,7 @@ function reset(){
 }
 function locate(){
  const [x,y]=point(selected,activePoint);
- zoom=Math.min(7,Math.max(min*1.4,zoom,kind(selected)==='a'?2.3:4));
+ zoom=Math.min(12,Math.max(min*1.4,zoom,selected.g?6:kind(selected)==='a'?2.3:4));
  panX=stage.clientWidth*.5-x*zoom;panY=(stage.clientHeight-(small()&&!hide?side.offsetHeight-45:60))*.48-y*zoom;
  paint()
 }
@@ -103,33 +204,60 @@ function paint(){
  const heading=$('#mapTitle');
  heading.hidden=!!selected||zoom>min*1.01||panY+[0,148,32,32][act]*zoom<112;
  heading.innerHTML='<div><i></i>✦<i></i></div>'+[null,tr('Фарлум','Pharloom'),tr('Цитадель Песни','Citadel of Song'),tr('Бездна','Abyss')][act];
- const points=[],used=[],labels=[],items=[];
+ // A spatial hash keeps nearby entries selectable even at the smallest scale.
+ const points=[],grid=new Map(),labels=[],items=[];
+ const browsing=tab==='f',focused=browsing&&(group||query||place||filter);
+ const gap=small()?26:22;
  function add(d,n=0){
   const [mx,my]=point(d,n),x=mx*zoom+panX,y=my*zoom+panY;
-  if(x<-30||x>w+30||y<-34||y>h+34)return;
+  if(x<-16||x>w+16||y<-16||y>h+16)return;
   const chosen=selected===d&&n===activePoint;
-  const duplicate=points.find(p=>Math.abs(x-p.x)<1&&Math.abs(y-p.y)<1);
-  if(duplicate){if(!duplicate.chosen)duplicate.ids.push(d.id);return}
-  const tiny=zoom<.74||kind(d)!=='a'&&!chosen;
-  const size=tiny?32:43;
-  if(!chosen&&used.some(b=>Math.hypot(x-b[0],y-b[1])<(size+b[2])*.48))return;
-  used.push([x,y,size]);points.push({x,y,d,n,tiny,chosen,ids:[d.id]})
+  const gx=Math.floor(x/gap),gy=Math.floor(y/gap);
+  let close=null,best=gap*gap;
+  for(let i=gx-1;i<=gx+1;i++)for(let j=gy-1;j<=gy+1;j++){
+   const bucket=grid.get(i+':'+j);
+   if(!bucket)continue;
+   for(const p of bucket){
+    const dist=(x-p.x)**2+(y-p.y)**2;
+    if(dist<best){close=p;best=dist}
+   }
+  }
+  if(close){
+   if(!close.ids.includes(d.id))close.ids.push(d.id);
+   return
+  }
+  const pin={x,y,d,n,chosen,ids:[d.id]};
+  const key=gx+':'+gy;
+  if(!grid.has(key))grid.set(key,[]);
+  grid.get(key).push(pin);points.push(pin)
  }
  if(selected){
   add(selected,activePoint);
   selected.pts?.forEach((pt,n)=>{if(n!==activePoint)add(selected,n)})
  }
- for(const t of [bells,quests,areas])for(const d of t){
-  if(!eligible(d)||d===selected||!vis[kind(d)]||kind(d)==='q'&&!d.pts.length)continue;
-  if(d.pts)d.pts.forEach((_,i)=>add(d,i));else add(d)
+ const showFinds=vis.f&&(forceFinds||browsing||zoom>=1.65||selected?.g);
+ $('#layers [data-cmd="layer:f"]').classList.toggle('active',!!showFinds);
+ const sources=browsing?[result,bells,quests,areas]:[bells,quests,areas,finds];
+ for(const pool of sources){
+  if((pool===finds||pool===result)&&!showFinds)continue;
+  for(const d of pool){
+   if(!eligible(d)||d===selected||!vis[kind(d)]||kind(d)==='q'&&!d.pts.length)continue;
+   if(d.pts)d.pts.forEach((_,i)=>add(d,i));else add(d)
+  }
  }
- for(const p of points){
-  const {x,y,d,n,tiny,chosen,ids}=p;
-  const label=title(d),half=label.length*3.85+9;
-  const quiet=tiny&&(!small()||kind(d)!=='a')||x-half<0||x+half>w||labels.some(b=>Math.abs(x-b[0])<half+b[2]&&Math.abs(y-b[1])<25)||used.some(b=>Math.abs(x-b[0])<half+20&&Math.abs(y+38-b[1])<31);
+ for(const {x,y,d,n,chosen,ids} of points){
+  const area=kind(d)==='a';
+  const tiny=!chosen&&(!area||zoom<.68);
+  const dot=!chosen&&d.g&&zoom<2.6&&!focused;
+  const label=title(d),half=label.length*3.55+5;
+  const quiet=!area||browsing&&vis.f||x-half<0||x+half>w||labels.some(b=>Math.abs(x-b[0])<half+b[2]&&Math.abs(y-b[1])<19)||points.some(b=>Math.abs(x-b.x)<half+8&&Math.abs(y+23-b.y)<17);
   if(!quiet)labels.push([x,y,half]);
-  const marked=done.has(d.id);const numbered=d===selected&&d.pts?.length>1;
-  items.push('<button class="pin '+(tiny?'compact ':'')+(quiet?'quiet ':'')+(chosen?'chosen ':'')+(marked?'checked':'')+'" data-pin="'+ids.join(',')+'" data-n="'+n+'" style="left:'+x+'px;top:'+y+'px;--c:'+col(d)+'" aria-label="'+label+'" title="'+label+'"><i>'+icon(marked?'check':ic(d),21)+'</i><span>'+label+'</span>'+(numbered?'<em>'+(n+1)+'</em>':ids.length>1?'<em>'+ids.length+'</em>':'')+'</button>')
+  const marked=chosen?done.has(d.id):ids.every(id=>done.has(id));
+  const numbered=d===selected&&d.pts?.length>1;
+  const cluster=ids.length>1&&!numbered;
+  const tip=label+(cluster?'  +'+(ids.length-1):'');
+  const badge=numbered?n+1:cluster&&!dot&&(d.g||zoom>1.6||!showFinds)?ids.length:0;
+  items.push('<button class="pin '+[tiny?'compact':'',quiet?'quiet':'',dot?'dot':'',chosen?'chosen':'',marked?'checked':''].join(' ')+'" data-pin="'+ids.join(',')+'" data-n="'+n+'" style="left:'+x.toFixed(1)+'px;top:'+y.toFixed(1)+'px;--c:'+col(d)+'" aria-label="'+tip+'"><i>'+(dot?'':icon(marked?'check':ic(d),15))+'</i><span>'+tip+'</span>'+(badge?'<em>'+badge+'</em>':'')+'</button>')
  }
  $('#pins').innerHTML=items.join('')
 }
@@ -145,10 +273,10 @@ function modal(content){
  if(!dialog.open)dialog.showModal()
 }
 function info(){
- modal('<h2>'+tr('Атлас Фарлума','Pharloom Atlas')+'</h2><p>'+tr('Масштабируй карту колёсиком или двумя пальцами. Приблизь участок, чтобы увидеть соседние метки. Слои внизу включаются независимо.','Use the wheel or pinch to zoom. Zoom closer to reveal nearby pins. Each layer toggles independently.')+'</p><p>'+tr('I акт — выборка ранних областей с карты II акта. В III акте показаны разрушения. Журнал накапливает предыдущие акты, включая пропускаемые и альтернативные просьбы. Не все 85 записей можно закрыть за одно прохождение.','Act I masks later regions on the Act II map. Act III shows the ruined world. The journal keeps earlier acts, including missable and alternate wishes. All 85 entries cannot be cleared in one run.')+'</p><p>'+tr('Значок локации обозначает область или вход. Задания отмечены у цели, заказчика или доски по схемам комнат. Если точку нельзя подтвердить, доступен переход к области.','Area pins indicate a region or an entrance. Quest pins show an objective, giver or board based on room maps. Unverified positions use area links only.')+'</p><p>'+tr('Фанатский проект. Карты и игра','Fan project. Game and maps')+' © Team Cherry. '+link('https://hollowknight.wiki/w/Areas_(Silksong)','Hollow Knight Wiki')+' · '+link('https://hollowknight.wiki/w/Wishes','Wishes')+' · '+link('https://hollowknight.wiki/w/Acts','Acts')+' · '+link('https://creativecommons.org/licenses/by-sa/3.0/','CC BY-SA 3.0')+'</p>')
+ modal('<h2>'+tr('Атлас Фарлума','Pharloom Atlas')+'</h2><p>'+tr('Открой «Находки» и выбери категорию. Фильтры этой вкладки действуют и на карте. Цифра у метки раскрывает соседние точки. В других вкладках находки появляются при приближении. Координаты перенесены со схем сообщества. Акт учитывает область и известные условия. Точки журнала и ловли показывают одно из возможных мест. Счётчики включают альтернативы и разные режимы игры.','Open Finds and select a category. Filters on that tab also apply to the map. Numbered pins reveal nearby entries. On other tabs, zoom in to see finds. Positions are mapped from community data. Acts use area and known requirements. Journal and fishing pins show one possible spot. Counts include alternatives and game modes.')+'</p><p>'+tr('Масштабируй карту колёсиком или двумя пальцами. Приблизь участок, чтобы увидеть соседние метки. Слои внизу включаются независимо.','Use the wheel or pinch to zoom. Zoom closer to reveal nearby pins. Each layer toggles independently.')+'</p><p>'+tr('I акт — выборка ранних областей с карты II акта. В III акте показаны разрушения. Журнал накапливает предыдущие акты, включая пропускаемые и альтернативные просьбы. Не все 85 записей можно закрыть за одно прохождение.','Act I masks later regions on the Act II map. Act III shows the ruined world. The journal keeps earlier acts, including missable and alternate wishes. All 85 entries cannot be cleared in one run.')+'</p><p>'+tr('Значок локации обозначает область или вход. Задания отмечены у цели, заказчика или доски по схемам комнат. Если точку нельзя подтвердить, доступен переход к области.','Area pins indicate a region or an entrance. Quest pins show an objective, giver or board based on room maps. Unverified positions use area links only.')+'</p><p>'+tr('Фанатский проект. Карты и игра','Fan project. Game and maps')+' © Team Cherry. '+link('https://hollowknight.wiki/w/Areas_(Silksong)','Hollow Knight Wiki')+' · '+link('https://hollowknight.wiki/w/Wishes','Wishes')+' · '+link('https://hollowknight.wiki/w/Acts','Acts')+' · '+link('https://scripterswar.com/silksong/map','ScriptersWar · RainingChain & IdoManti')+' · '+link('https://pharloomcalculator.com/','Pharloom Calculator')+' · '+link('https://creativecommons.org/licenses/by-sa/3.0/','CC BY-SA 3.0')+'</p>')
 }
 function backup(){
- modal('<h2>'+tr('Мой прогресс','My progress')+'</h2><p>'+tr('Отметки хранятся в этом браузере. Для переноса на другое устройство сохрани файл и открой его там. Импорт добавит отметки к имеющимся.','Marks are stored in this browser. Export a file to move them to another device. Import merges marks with existing progress.')+'</p>'+[areas,quests.filter(d=>d.cat!==7),quests.filter(d=>d.cat===7),bells].map((pool,i)=>'<div class="stats">'+[tabName('a'),tr('Просьбы','Wishes'),tr('Сюжет','Story'),tr('Колокола','Bells')][i]+'<b>'+count(pool)+'</b></div>').join('')+'<div class="box">'+btn('export',tr('Сохранить файл','Export file'))+btn('import',tr('Загрузить','Import'))+'</div>')
+ modal('<h2>'+tr('Мой прогресс','My progress')+'</h2><p>'+tr('Отметки хранятся в этом браузере. Для переноса на другое устройство сохрани файл и открой его там. Импорт добавит отметки к имеющимся.','Marks are stored in this browser. Export a file to move them to another device. Import merges marks with existing progress.')+'</p>'+[areas,quests.filter(d=>d.cat!==7),quests.filter(d=>d.cat===7),bells,finds].map((pool,i)=>'<div class="stats">'+[tabName('a'),tr('Просьбы','Wishes'),tr('Сюжет','Story'),tr('Колокола','Bells'),tabName('f')][i]+'<b>'+count(pool)+'</b></div>').join('')+'<div class="box">'+btn('export',tr('Сохранить файл','Export file'))+btn('import',tr('Загрузить','Import'))+'</div>')
 }
 $('#file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
@@ -165,23 +293,41 @@ document.addEventListener('click',e=>{
  if(p){
   const ids=p.dataset.pin.split(',');
   if(ids.length===1)openItem(ids[0],+p.dataset.n);
-  else modal('<h2>'+tr('В этой точке','At this point')+'</h2>'+ids.map(id=>entry(by[id])).join(''));
+  else modal('<h2>'+tr('Рядом','Nearby')+' · '+ids.length+'</h2>'+ids.map(id=>entry(by[id])).join(''));
   return
  }
  const button=e.target.closest('[data-cmd]');if(!button)return;
  const [cmd,val]=button.dataset.cmd.split(':'),top=rows.scrollTop;
  switch(cmd){
-  case 'act':act=+val;selected=null;query='';back=[];filter=0;cat=-1;hide=small();persist();chrome();panel();rows.scrollTop=0;reset();break;
+  case 'act':act=+val;group=place='';lastGroupScroll=0;selected=null;query='';back=[];filter=0;cat=-1;hide=small();persist();chrome();panel();rows.scrollTop=0;reset();break;
   case 'lang':L=1-L;persist();refresh();rows.scrollTop=top;break;
-  case 'tab':tab=val;filter=0;cat=-1;query='';selected=null;back=[];hide=false;panel();rows.scrollTop=0;paint();break;
-  case 'hide':hide=!hide;panel();if(!small())reset();break;
+  case 'tab':
+   if(tab!==val||val!=='f'){filter=0;cat=-1;query=group=place='';lastGroupScroll=0}
+   tab=val;if(tab==='f')vis.f=true;
+   selected=null;back=[];hide=false;refresh();rows.scrollTop=0;break;
+  case 'similar':case 'region':
+   selected=null;back=[];tab='f';vis.f=true;query='';filter=0;
+   group=cmd==='similar'?val:'';place=cmd==='region'?val:'';lastGroupScroll=0;
+   refresh();rows.scrollTop=0;frameResults();break;
+  case 'group':
+   if(val)lastGroupScroll=top;
+   group=val;vis.f=true;refresh();rows.scrollTop=val?0:lastGroupScroll;frameResults();break;
+  case 'show':
+   vis.f=true;hide=small();chrome();panel();frameResults();break;
+  case 'hide':{const w=stage.clientWidth;hide=!hide;panel();if(!small()){if(zoom<=min*1.01)reset();else{panX+=(stage.clientWidth-w)/2;paint()}}break}
   case 'dismiss':leave();break;
   case 'back':if(back.length){const id=back.pop();selected=by[id];activePoint=0;panel();rows.scrollTop=0;locate()}else leave();break;
   case 'mark':done.has(val)?done.delete(val):done.add(val);persist();refresh();rows.scrollTop=top;if(dialog.open)dialog.close();break;
-  case 'filter':filter=+val;panel();rows.scrollTop=0;break;
+  case 'filter':filter=+val;if(tab==='f')vis.f=true;refresh();rows.scrollTop=0;break;
   case 'go':activePoint=+val;if(small()){hide=true;panel()}locate();break;
   case 'open':dialog.close();openItem(val);break;
-  case 'layer':vis[val]=!vis[val];chrome();paint();break;
+  case 'layer':
+   if(val==='f'){
+    forceFinds=!(vis.f&&(forceFinds||tab==='f'||zoom>=1.65||selected?.g));
+    vis.f=forceFinds
+   }else vis[val]=!vis[val];
+   chrome();paint();
+   break;
   case 'in':scale(1.35);break;
   case 'out':scale(1/1.35);break;
   case 'fit':if(selected)leave();reset();break;
@@ -222,7 +368,7 @@ stage.addEventListener('click',e=>{if(moved&&e.detail){e.stopPropagation();retur
 stage.ondblclick=e=>{if(!e.target.closest('button'))scale(1.8,...coords(e))};
 document.onkeydown=e=>{
  if(dialog.open||e.target.matches('input,select'))return;
- if(e.key==='Escape')leave();
+ if(e.key==='Escape'){if(!selected&&tab==='f'&&group&&!hide)$('.groupBack').click();else leave()}
  if(['+','='].includes(e.key))scale(1.3);
  if(e.key==='-')scale(1/1.3);
  if(e.key==='0')reset();

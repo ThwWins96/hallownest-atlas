@@ -73,3 +73,65 @@ dialog{width:min(435px,92vw);padding:24px;color:inherit;border-radius:18px;max-h
  .hbar{padding:9px 0}
 }
 @media(max-width:359px) and (min-height:531px){.brand{font-size:14px}.brand small{font-size:7px}.brand img{width:36px}#actions .lang svg{display:none}#mobile button{gap:5px;font-size:12px}}
+
+/* Small map symbols with a wider hit target. */
+.tabs{gap:5px}
+.tabs button{gap:5px;font-size:13px}
+.findgroup,.groupBack{width:100%;text-align:left;justify-content:start;gap:9px}
+.findgroup{min-height:49px;padding:5px;border-bottom:1px solid #ffffff0e;font-size:13px}
+.findgroup .medal{width:31px;height:31px}
+.findgroup span{flex:1}
+.findgroup small{color:var(--muted);font-variant-numeric:tabular-nums}
+.findgroup>svg{color:var(--gold)}
+.findgroup:hover,.groupBack:hover{background:#ffffff08}
+.groupBack{position:sticky;top:0;z-index:1;color:#efc989;background:#191925;padding:12px 5px;border-bottom:1px solid var(--line)}
+.groupBack:hover{background:#232231}
+#onMap{flex:0 0 auto;padding:7px 11px;color:#f0d5a5;background:#f4dbaa0e;border-color:#f1d39c33;gap:5px}
+#layers button{padding:9px;gap:5px}
+#layers button:last-child.active{color:#a6e6df;background:#84dfcf12;box-shadow:inset 0 0 0 1px #8adcca48}
+.pin{width:24px;height:24px;filter:drop-shadow(0 1px 2px #040312)}
+.pin i{width:21px;height:21px;border:1px solid var(--c);box-shadow:0 0 0 1.5px #121019,0 0 7px #000a}
+.pin i:after{bottom:-3px;width:4px;height:4px;border:0}
+.pin.compact i{width:17px;height:17px}
+.pin.compact i svg{width:12px;height:12px;stroke-width:2}
+.pin.compact i:after{display:none}
+.pin.dot i{width:8px;height:8px;background:var(--c);border-color:#fff6}
+.pin.dot.checked i{background:#7bdfb3}
+.pin.chosen i{width:23px;height:23px;outline-offset:3px}
+.pin em{width:auto;min-width:12px;height:12px;padding:0 2px;border-radius:8px;top:-1px;right:-3px;font:600 9px/12px system-ui;background:#91334d;box-shadow:0 0 0 1px #181623}
+.pin span,.pin.compact:not(.quiet) span{top:calc(100% + 1px);font-size:12px;max-width:min(255px,64vw);width:max-content;white-space:normal}
+.pin:hover span,.pin:focus-visible span,.pin.chosen span{top:calc(100% + 5px);padding:5px 8px}
+.pin.dot:hover i,.pin.dot:focus-visible i{width:12px;height:12px}
+.detail .primary+.box{margin-top:10px}
+dialog .entry button{background:none;border:0;padding:6px 2px}
+@media(min-width:821px) and (max-width:960px){#layers button{font-size:12px;padding:8px 6px}}
+@media(max-width:820px){
+ .tabs button{font-size:13px;gap:5px}
+ .tabs .dismiss{flex-basis:28px}
+ .pin{width:27px;height:27px}
+ .pin.compact i{width:18px;height:18px}
+ .pin i{width:20px;height:20px}
+ #layers{width:max-content;max-width:98vw;gap:1px}
+ #layers button{padding:9px 7px;font-size:12px;gap:4px}
+ #mobile{gap:6px}
+ #mobile button{min-width:0;display:grid;grid-template-columns:auto auto;align-content:center;gap:1px 5px;height:49px;font-size:13px;padding:0 4px}
+ #mobile b{grid-column:1/3;font-size:10px}
+ .filters{margin:9px 0}
+ #mobile button svg{width:15px}
+}
+@media(max-width:410px){
+ #layers button{padding:9px 7px;font-size:11px}
+ #layers button svg{width:13px}
+ .tabs button{font-size:12px}
+}
+@media(max-width:357px){
+ #layers button svg,.tabs button:not(.dismiss) svg,#mobile button svg{display:none}
+ #mobile button{font-size:12px;gap:1px}
+}
+@media(min-width:591px) and (max-width:820px) and (max-height:530px){
+ #layers{bottom:62px}
+ #mobile{width:320px;left:50%;transform:translateX(-50%)}
+ #sideHead .tabs{margin-bottom:3px;height:34px}
+ #sideHead .filters{margin:4px 0}
+ .search{height:32px}
+}
