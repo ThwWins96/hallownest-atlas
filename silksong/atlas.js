@@ -5,16 +5,17 @@ const colors={leaf:'#9bdf9d',home:'#f0cf9f',skull:'#eee3cd',fire:'#ffad70',wind:
 const cats=[['Странствия','Wayfarer'],['Сбор','Gather'],['Охота','Hunt'],['Большая охота','Grand Hunt'],['Пожертвования','Donate'],['Доставки','Delivery'],['Особые','Unique'],['Сюжет','Story']];
 const mq=matchMedia('(max-width:820px)'),small=()=>mq.matches;
 let saved={};try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
-let L=saved.lang===1?1:0, act=[1,2,3].includes(saved.act)?saved.act:1,done=new Set((Array.isArray(saved.done)?saved.done:[]).filter(id=>by[id])),tab='a',selected=null,hide=small(),filter=0,cat=-1,query='',panX=0,panY=0,zoom=1,min=1,activePoint=0,back=[],prevScroll=0;
+const missableIds=new Set(['q27','q29','q37','q42','q43','q45','q50','q34','q35']);
+let L=saved.lang===1?1:0, act=[1,2,3].includes(saved.act)?saved.act:1,done=new Set((Array.isArray(saved.done)?saved.done:[]).filter(id=>by[id])),customPins=(Array.isArray(saved.pins)?saved.pins:[]).filter(p=>p&&typeof p.id==='string'&&typeof p.x==='number'&&typeof p.y==='number'&&typeof p.label==='string'),hideDone=!!saved.hideDone,pinMode=false,tab='a',selected=null,hide=small(),filter=0,cat=-1,query='',panX=0,panY=0,zoom=1,min=1,activePoint=0,back=[],prevScroll=0;
 by.q12.pts=[[1061.25,218.65]];
-let forceFinds=false,animId=0,nearbyIds=null,resetArmed=false;
+let forceFinds=false,animId=0,nearbyIds=null,checklistOpen=false,resetArmed=false;
 const vis={a:true,q:false,b:false,f:true},tr=(r,e)=>L?e:r,title=d=>d.title[L],region=d=>by[d.area]||d,actLabel=a=>tr('Акт ','Act ')+['','I','II','III'][a],tabName=t=>t==='f'?tr('Находки','Finds'):t==='a'?tr('Локации','Areas'):tr('Задания','Quests'),eligible=d=>d.a<=act,kind=d=>d.cat==null?d.id[0]:'q',ic=d=>d.ic||(d.cat===7?'crown':'scroll'),col=d=>d.g?groups[d.g][3]:colors[ic(d)],count=list=>list.filter(d=>done.has(d.id)).length+' / '+list.length;
 const btn=(cmd,inner,tip='',cls='')=>'<button type="button" data-cmd="'+cmd+'" class="'+cls+'"'+(tip?' title="'+tip+'" aria-label="'+tip+'"':'')+'>'+inner+'</button>';
 const link=(url,txt,cls='')=>'<a class="'+cls+'" href="'+url+'" rel="noopener noreferrer" target="_blank">'+txt+' '+icon('out',14)+'</a>';
 const medal=(d,size=20)=>'<i class="medal" style="--c:'+col(d)+'">'+icon(ic(d),size)+'</i>';
 let timer;
 function toast(t){$('#notice').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#notice').textContent='',3500)}
-function persist(){try{localStorage.setItem(key,JSON.stringify({lang:L,act,done:[...done]}))}catch{toast(tr('Хранилище недоступно. Экспортируй прогресс.','Storage unavailable. Export your progress.'))}}
+function persist(){try{localStorage.setItem(key,JSON.stringify({lang:L,act,done:[...done],pins:customPins,hideDone}))}catch{toast(tr('Хранилище недоступно. Экспортируй прогресс.','Storage unavailable. Export your progress.'))}}
 function syncHash(){
  const p=new URLSearchParams();
  if(act!==1)p.set('act',act);
@@ -31,9 +32,10 @@ function chrome(){
  document.documentElement.lang=L?'en':'ru';document.title='Silksong · '+tr('Атлас Фарлума','Pharloom Atlas');
  $('#subtitle').textContent=tr('Атлас Фарлума','Pharloom Atlas');
  $('#acts').innerHTML=[1,2,3].map(a=>btn('act:'+a,actLabel(a),'',act===a?'selected':'')).join('');
- $('#actions').innerHTML=btn('lang',icon('globe',17)+'<span class="'+(!L?'on':'')+'">RU</span><i>/</i><span class="'+(L?'on':'')+'">EN</span>',tr('Переключить язык','Switch language'),'lang')+btn('save',icon('save'),tr('Прогресс','Progress'))+btn('info',icon('info'),tr('О карте и источниках','About & sources'));
- $('#tools').innerHTML=btn('in',icon('plus'),tr('Приблизить','Zoom in'))+btn('out',icon('minus'),tr('Отдалить','Zoom out'))+btn('fit',icon('fit'),tr('Вся карта','Fit map'));
- $('#layers').innerHTML=['a','q','b','f'].map((t,i)=>btn('layer:'+t,icon(['pin','scroll','bell','gem'][i],17)+(i===2?tr('Колокола','Bells'):tabName(t)),'',vis[t]?'active':'')).join('');
+ $('#actions').innerHTML=btn('lang',icon('globe',17)+'<span class="'+(!L?'on':'')+'">RU</span><i>/</i><span class="'+(L?'on':'')+'">EN</span>',tr('Переключить язык','Switch language'),'lang')+btn('checklist',icon('checklist',18),tr('Памятка перед актом','Act checklist'))+btn('save',icon('save'),tr('Прогресс','Progress'))+btn('info',icon('info'),tr('О карте и источниках','About & sources'));
+ $('#tools').innerHTML=btn('in',icon('plus'),tr('Приблизить','Zoom in'))+btn('out',icon('minus'),tr('Отдалить','Zoom out'))+btn('fit',icon('fit'),tr('Вся карта','Fit map'))+btn('pin-mode',icon('flag',17),tr('Поставить свою метку','Add custom pin'),pinMode?'active':'');
+ $('#layers').innerHTML=['a','q','b','f'].map((t,i)=>btn('layer:'+t,icon(['pin','scroll','bell','gem'][i],17)+(i===2?tr('Колокола','Bells'):tabName(t)),'',vis[t]?'active':'')).join('')+btn('hide-done',icon('eye',16),tr('Скрыть отмеченные на карте','Hide marked on map'),hideDone?'active':'');
+ stage.classList.toggle('pinning',pinMode);
  $('#mobile').innerHTML=tabs.map(t=>btn('tab:'+t,icon({a:'map',f:'gem',q:'book'}[t],16)+'<span>'+tabName(t)+'</span><b>'+count(pools[t].filter(eligible))+'</b>')).join('');
  $('#footer').innerHTML=btn('hide',icon('panel',18),tr('Панель','Panel'),'reopen');
  $('#mapimage').setAttribute('href',act===3?'Ruin_Clean.webp':'Clean.webp');
@@ -42,11 +44,13 @@ function chrome(){
 }
 const normalize=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');
 function entry(d){
- return '<div class="entry '+(done.has(d.id)?'done':'')+'">'+btn('open:'+d.id,medal(d)+'<span>'+title(d)+(d.area?'<small>'+title(region(d))+'</small>':'')+'</span>')+btn('mark:'+d.id,'<i>'+(done.has(d.id)?icon('check',15):'')+'</i>',(done.has(d.id)?tr('Снять отметку','Unmark'):tr('Отметить','Mark'))+' · '+title(d),'mark')+'</div>'
+ const sub=d.area?'<small>'+title(region(d))+'</small>':kind(d)==='a'?'<small>'+tr('Находки: ','Finds: ')+count(finds.filter(f=>f.area===d.id&&eligible(f)))+'</small>':'';
+ const miss=missableIds.has(d.id)?'<em class="miss-tag" title="'+tr('Можно пропустить','Missable')+'">!</em>':'';
+ return '<div class="entry '+(done.has(d.id)?'done':'')+'">'+btn('open:'+d.id,medal(d)+'<span>'+title(d)+miss+sub+'</span>')+btn('mark:'+d.id,'<i>'+(done.has(d.id)?icon('check',15):'')+'</i>',(done.has(d.id)?tr('Снять отметку','Unmark'):tr('Отметить','Mark'))+' · '+title(d),'mark')+'</div>'
 }
 function list(){
  if(tab==='f')return findList();
- const pool=(tab==='a'?areas:quests).filter(eligible).filter(d=>tab==='a'||cat===-1||cat===8&&d.cat!==7||d.cat===cat);
+ const pool=(tab==='a'?areas:quests).filter(eligible).filter(d=>tab==='a'||cat===-1||cat===8&&d.cat!==7||cat===9&&missableIds.has(d.id)||d.cat===cat);
  const match=pool.filter(d=>(!filter||done.has(d.id)===(filter===2))&&normalize([...d.title,...region(d).title].join(' ')).includes(normalize(query)));
  $('#stat').innerHTML=tr(tab==='a'?'Открыто':'Выполнено',tab==='a'?'Discovered':'Completed')+' <b>'+count(pool)+'</b>';
  $('#meter').style.width=100*pool.filter(d=>done.has(d.id)).length/Math.max(1,pool.length)+'%';
@@ -103,7 +107,7 @@ function panel(){
  const hint=tab==='a'?tr('Поиск локации…','Find an area…'):finder?tr('Предмет, враг, место…','Item, enemy, place…'):tr('Задание или локация…','Quest or area…');
  const option=(value,label,active)=>'<option value="'+value+'" '+(active?'selected':'')+'>'+label+'</option>';
  let options='';
- if(tab==='q')options='<div class="filters"><select id="category" aria-label="'+tr('Тип','Type')+'">'+[-1,7,8,0,1,2,3,4,5,6].map(i=>option(i,i===-1?tr('Все типы заданий','All quest types'):i===8?tr('Все просьбы','All wishes'):cats[i][L],cat===i)).join('')+'</select></div>';
+ if(tab==='q')options='<div class="filters"><select id="category" aria-label="'+tr('Тип','Type')+'">'+[-1,7,8,9,0,1,2,3,4,5,6].map(i=>option(i,i===-1?tr('Все типы заданий','All quest types'):i===8?tr('Все просьбы','All wishes'):i===9?tr('Пропускаемые','Missable'):cats[i][L],cat===i)).join('')+'</select></div>';
  if(finder)options='<div class="filters"><select id="place" aria-label="'+tabName('a')+'">'+option('',tr('Все локации','All areas'),!place)+areas.filter(d=>eligible(d)&&finds.some(f=>eligible(f)&&f.area===d.id)).map(d=>option(d.id,title(d),d.id===place)).join('')+'</select><button id="onMap" data-cmd="show"></button></div>';
  head.innerHTML='<div class="tabs">'+tabs.map(t=>btn('tab:'+t,icon({a:'map',q:'book',f:'gem'}[t],15)+tabName(t),'',tab===t?'active':'')).join('')+btn('hide',icon('close'),tr('Свернуть','Collapse'),'dismiss')+'</div><label class="search">'+icon('search',18)+'<input type="search" placeholder="'+hint+'"></label><div class="stats" id="stat"></div><div class="bar"><i id="meter"></i></div><div class="filters">'+labels.map((n,i)=>btn('filter:'+i,n,'',i===filter?'active':'')).join('')+'</div>'+options;
  const input=$('.search input');input.value=query;
@@ -235,6 +239,7 @@ function paint(){
  const browsing=tab==='f',focused=browsing&&(group||query||place||filter);
  const gap=small()?26:22;
  function add(d,n=0){
+  if(hideDone&&d!==selected&&done.has(d.id))return;
   const [mx,my]=point(d,n),x=mx*zoom+panX,y=my*zoom+panY;
   if(x<-16||x>w+16||y<-16||y>h+16)return;
   const chosen=selected===d&&n===activePoint;
@@ -285,6 +290,12 @@ function paint(){
   const badge=numbered?n+1:cluster&&!dot&&(d.g||zoom>1.6||!showFinds)?ids.length:0;
   items.push('<button class="pin '+[tiny?'compact':'',quiet?'quiet':'',dot?'dot':'',chosen?'chosen':'',marked?'checked':''].join(' ')+'" data-pin="'+ids.join(',')+'" data-n="'+n+'" style="left:'+x.toFixed(1)+'px;top:'+y.toFixed(1)+'px;--c:'+col(d)+'" aria-label="'+tip+'"><i>'+(dot?'':icon(marked?'check':ic(d),15))+'</i><span>'+tip+'</span>'+(badge?'<em>'+badge+'</em>':'')+'</button>')
  }
+ for(const cp of customPins){
+  if(cp.a>act)continue;
+  const x=cp.x*zoom+panX,y=cp.y*zoom+panY;
+  if(x<-20||x>w+20||y<-20||y>h+20)continue;
+  items.push('<button class="pin custom" data-cpin="'+cp.id+'" style="left:'+x.toFixed(1)+'px;top:'+y.toFixed(1)+'px;--c:'+cp.color+'" aria-label="'+cp.label+'"><i>'+icon('flag',13)+'</i><span>'+cp.label+'</span></button>');
+ }
  $('#pins').innerHTML=items.join('')
 }
 function refresh(){chrome();panel();paint();syncHash()}
@@ -305,6 +316,29 @@ function nearbyModal(ids,mx,my){
 function info(){
  modal('<h2>'+tr('Атлас Фарлума','Pharloom Atlas')+'</h2><p>'+tr('Открой «Находки» и выбери категорию. Фильтры этой вкладки действуют и на карте. Цифра у метки раскрывает соседние точки. В других вкладках находки появляются при приближении. Координаты перенесены со схем сообщества. Акт учитывает область и известные условия. Точки журнала и ловли показывают одно из возможных мест. Счётчики включают альтернативы и разные режимы игры.','Open Finds and select a category. Filters on that tab also apply to the map. Numbered pins reveal nearby entries. On other tabs, zoom in to see finds. Positions are mapped from community data. Acts use area and known requirements. Journal and fishing pins show one possible spot. Counts include alternatives and game modes.')+'</p><p>'+tr('Масштабируй карту колёсиком или двумя пальцами. Приблизь участок, чтобы увидеть соседние метки. Слои внизу включаются независимо.','Use the wheel or pinch to zoom. Zoom closer to reveal nearby pins. Each layer toggles independently.')+'</p><p>'+tr('I акт — выборка ранних областей с карты II акта. В III акте показаны разрушения. Журнал накапливает предыдущие акты, включая пропускаемые и альтернативные просьбы. Не все 85 записей можно закрыть за одно прохождение.','Act I masks later regions on the Act II map. Act III shows the ruined world. The journal keeps earlier acts, including missable and alternate wishes. All 85 entries cannot be cleared in one run.')+'</p><p>'+tr('Значок локации обозначает область или вход. Задания отмечены у цели, заказчика или доски по схемам комнат. Если точку нельзя подтвердить, доступен переход к области.','Area pins indicate a region or an entrance. Quest pins show an objective, giver or board based on room maps. Unverified positions use area links only.')+'</p><p>'+tr('Фанатский проект. Карты и игра','Fan project. Game and maps')+' © Team Cherry. '+link('https://hollowknight.wiki/w/Areas_(Silksong)','Hollow Knight Wiki')+' · '+link('https://hollowknight.wiki/w/Wishes','Wishes')+' · '+link('https://hollowknight.wiki/w/Acts','Acts')+' · '+link('https://scripterswar.com/silksong/map','ScriptersWar · RainingChain & IdoManti')+' · '+link('https://pharloomcalculator.com/','Pharloom Calculator')+' · '+link('https://creativecommons.org/licenses/by-sa/3.0/','CC BY-SA 3.0')+'</p>')
 }
+function checklist(){
+ checklistOpen=true;
+ const act1Bells=['b0','b1','b2','b3','b4'].filter(id=>by[id]).map(id=>entry(by[id])).join('');
+ const act3Miss=['q27','q29','q37','q42','q43','q45','q50','q11','b5'].filter(id=>by[id]).map(id=>entry(by[id])).join('');
+ modal('<h2>'+tr('Памятка перед актом','Act checklist')+'</h2><p>'+tr('Ключевые шаги, которые стоит закрыть до перехода к следующему акту.','Key steps to complete before advancing to the next act.')+'</p><h3>'+tr('Перед II актом · Святилища','Before Act II · Bellshrines')+'</h3>'+act1Bells+'<h3>'+tr('Перед III актом · Точка невозврата','Before Act III · Point of no return')+'</h3><div class="warn" style="margin:6px 0 10px">'+tr('После перехода в III акт Костяная Низина будет разрушена, а связанные просьбы станут недоступны.','Bone Bottom is destroyed in Act III and its wishes become unavailable.')+'</div>'+act3Miss);
+}
+const pinColors=['#f0cf9f','#ff8585','#9bdf9d','#a8c9ff','#c3a8ff'];
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function customPinModal(mx,my,existing=null){
+ const curCol=existing?existing.color:pinColors[0];
+ modal('<h2>'+(existing?tr('Своя метка','Custom pin'):tr('Новая метка','New custom pin'))+'</h2><form id="pinForm" class="pin-form"><label class="sub">'+tr('Название','Title')+'<input id="cpLabel" required maxlength="60" value="'+esc(existing?existing.label:'')+'" placeholder="'+tr('Например: Запертая дверь','e.g. Locked door')+'"></label><label class="sub">'+tr('Заметка','Note')+'<textarea id="cpNote" rows="2" maxlength="200" placeholder="'+tr('Необязательно…','Optional…')+'">'+esc(existing?existing.note||'':'')+'</textarea></label><div class="swatches">'+pinColors.map(c=>'<button type="button" class="swatch '+(c===curCol?'on':'')+'" data-col="'+c+'" style="background:'+c+'" aria-label="'+c+'"></button>').join('')+'</div><div class="box" style="margin-top:14px"><button type="submit" class="primary" style="flex:1;width:auto">'+tr('Сохранить','Save')+'</button>'+(existing?btn('del-cpin:'+existing.id,tr('Удалить','Delete'),'','danger'):'')+'</div></form>');
+ let chosenCol=curCol;
+ dialog.querySelectorAll('.swatch').forEach(b=>b.onclick=()=>{chosenCol=b.dataset.col;dialog.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('on',x===b))});
+ $('#pinForm').onsubmit=e=>{
+  e.preventDefault();
+  const label=$('#cpLabel').value.trim(),note=$('#cpNote').value.trim();
+  if(!label)return;
+  if(existing){existing.label=label;existing.note=note;existing.color=chosenCol}
+  else customPins.push({id:'c'+Date.now().toString(36),x:+mx.toFixed(2),y:+my.toFixed(2),a:act,label,note,color:chosenCol});
+  pinMode=false;persist();refresh();dialog.close();toast(tr('Метка сохранена','Pin saved'));
+ };
+ $('#cpLabel').focus();
+}
 function backup(){
  const keyGroups=['mask','spool','locket','flea','journal'];
  const keyBars=keyGroups.map(g=>{
@@ -319,13 +353,24 @@ $('#file').onchange=async e=>{
   if(f.size>50000)throw Error();
   const data=JSON.parse(await f.text());
   if(data.atlas!==1||!Array.isArray(data.done)||data.done.some(k=>typeof k!=='string'||!Object.hasOwn(by,k)))throw Error();
-  data.done.forEach(k=>done.add(k));persist();refresh();backup()
+  data.done.forEach(k=>done.add(k));
+  if(Array.isArray(data.pins)){
+   const have=new Set(customPins.map(p=>p.id));
+   data.pins.forEach(p=>{if(p&&typeof p.id==='string'&&!have.has(p.id)&&typeof p.x==='number'&&typeof p.y==='number'&&typeof p.label==='string')customPins.push(p)});
+  }
+  persist();refresh();backup()
  }catch{dialog.close();toast(tr('Файл прогресса не распознан','Invalid progress file'))}
  e.target.value=''
 };
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
-dialog.onclose=()=>{nearbyIds=null;resetArmed=false};
+dialog.onclose=()=>{nearbyIds=null;checklistOpen=false;resetArmed=false};
 document.addEventListener('click',e=>{
+ const cp=e.target.closest('[data-cpin]');
+ if(cp){
+  const item=customPins.find(x=>x.id===cp.dataset.cpin);
+  if(item)customPinModal(item.x,item.y,item);
+  return
+ }
  const p=e.target.closest('[data-pin]');
  if(p){
   const ids=p.dataset.pin.split(','),first=by[ids[0]],[mx,my]=point(first,+p.dataset.n);
@@ -359,9 +404,14 @@ document.addEventListener('click',e=>{
    persist();refresh();rows.scrollTop=top;
    if(dialog.open){
     if(nearbyIds)nearbyModal(nearbyIds.ids,nearbyIds.mx,nearbyIds.my);
+    else if(checklistOpen)checklist();
     else dialog.close();
    }
    break;
+  case 'hide-done':hideDone=!hideDone;persist();chrome();paint();break;
+  case 'pin-mode':pinMode=!pinMode;chrome();if(pinMode)toast(tr('Нажми на карту, чтобы поставить метку (или ПКМ)','Tap the map to place a pin (or right-click)'));break;
+  case 'del-cpin':customPins=customPins.filter(x=>x.id!==val);persist();refresh();dialog.close();toast(tr('Метка удалена','Pin deleted'));break;
+  case 'checklist':checklist();break;
   case 'zoom-cluster':{
    const [mx,my]=val.split(',').map(Number);
    dialog.close();
@@ -390,7 +440,7 @@ document.addEventListener('click',e=>{
   case 'save':backup();break;
   case 'close':dialog.close();break;
   case 'export':{
-   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({atlas:1,done:[...done]})],{type:'application/json'}));a.download='pharloom.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);break
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({atlas:1,done:[...done],pins:customPins})],{type:'application/json'}));a.download='pharloom.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);break
   }
   case 'import':$('#file').click();break;
  }
@@ -420,7 +470,21 @@ stage.onpointermove=e=>{
  }else{panX+=cur[0]-old[0];panY+=cur[1]-old[1];paint()}
 };
 stage.onpointerup=stage.onpointercancel=e=>fingers.delete(e.pointerId);
-stage.addEventListener('click',e=>{if(moved&&e.detail){e.stopPropagation();return}if(!e.target.closest('button')&&(selected||small()&&!hide))leave()},true);
+stage.addEventListener('click',e=>{
+ if(moved&&e.detail){e.stopPropagation();return}
+ if(pinMode&&!e.target.closest('button')){
+  const [cx,cy]=coords(e);
+  customPinModal((cx-panX)/zoom,(cy-panY)/zoom);
+  return
+ }
+ if(!e.target.closest('button')&&(selected||small()&&!hide))leave()
+},true);
+stage.oncontextmenu=e=>{
+ if(e.target.closest('button'))return;
+ e.preventDefault();
+ const [cx,cy]=coords(e);
+ customPinModal((cx-panX)/zoom,(cy-panY)/zoom);
+};
 stage.ondblclick=e=>{if(!e.target.closest('button'))scale(1.8,...coords(e))};
 document.onkeydown=e=>{
  if(dialog.open)return;
@@ -465,3 +529,4 @@ window.onresize=()=>{
  chrome();panel();
  if(tab==='f'&&(group||place))frameResults(false);else reset(false);
 })();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});

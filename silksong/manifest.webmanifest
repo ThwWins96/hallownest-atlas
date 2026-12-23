@@ -1,0 +1,18 @@
+{
+  "name": "Silksong · Атлас Фарлума",
+  "short_name": "Pharloom Atlas",
+  "description": "Интерактивная карта и трекер прогресса Hollow Knight: Silksong",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0b13",
+  "theme_color": "#111019",
+  "icons": [
+    {
+      "src": "seal.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
