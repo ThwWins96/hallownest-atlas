@@ -65,8 +65,13 @@ function detail(){
  let d=selected,typ=kind(d),status=done.has(d.id),isQ=typ==='q';
  const related=typ==='a'?[...bells,...quests].filter(x=>x.area===d.id&&eligible(x)):[];
  const loc=isQ?cats[d.cat][L]:typ==='a'?tabName('a'):tr('Святилище','Bellshrine');
+ const warnings=[];
+ if(['q27','q29','q37','q42','q43','q45','q50'].includes(d.id))warnings.push(tr('Заверши до III акта. Костяная Низина будет разрушена.','Finish before Act III. Bone Bottom will be destroyed.'));
+ if(['q34','q35'].includes(d.id))warnings.push(tr('В одном прохождении доступна только одна версия пира.','Only one version of this feast can be completed per run.'));
+ if(d.id==='q59')warnings.push(tr('Только в режиме «Стальная душа».','Steel Soul mode only.'));
+ if(d.id==='q11')warnings.push(tr('Для подсчёта 17 очков открой таблицу Quest Points по ссылке на вики ниже. Не все задания дают очко.','Use the Quest Points table in the wiki link below for the 17 points. Not every quest gives a point.'));
  const messages=d.desc[L].split(/(?<=\.) (?=[А-ЯЁA-Z])/);
- rows.innerHTML='<article class="detail"><div class="box">'+medal(d,27)+'<div class="sub">'+actLabel(d.a)+' · '+loc+'</div></div><h2>'+title(d)+'</h2><div class="sub">'+d.title[1-L]+'</div><h3>'+tr(isQ?'Прохождение':'Как добраться',isQ?'Walkthrough':'How to reach')+'</h3>'+messages.map((s,i)=>'<p><b>'+(i+1)+'</b>'+s+'</p>').join('')+
+ rows.innerHTML='<article class="detail"><div class="box">'+medal(d,27)+'<div class="sub">'+actLabel(d.a)+' · '+loc+'</div></div><h2>'+title(d)+'</h2><div class="sub">'+d.title[1-L]+'</div>'+warnings.map(t=>'<div class="warn">'+t+'</div>').join('')+'<h3>'+tr(isQ?'Прохождение':'Как добраться',isQ?'Walkthrough':'How to reach')+'</h3>'+messages.map((s,i)=>'<p><b>'+(i+1)+'</b>'+s+'</p>').join('')+
  btn('mark:'+d.id,icon(status?'check':'plus',18)+(status?tr(isQ?'Выполнено':typ==='b'?'Активирован':'Открыто',isQ?'Completed':typ==='b'?'Activated':'Discovered'):tr(isQ?'Отметить выполненным':typ==='b'?'Активировать':'Отметить открытой',isQ?'Mark complete':typ==='b'?'Activate':'Mark discovered')),'','primary '+(status?'done':''))+
  '<h3>'+tr('На карте','On the map')+'</h3><div class="box">'+(d.area?btn('open:'+d.area,icon('map',17)+title(region(d)),'','secondary'):'')+(d.pts?.length>1?d.pts.map((_,i)=>btn('go:'+i,icon('pin',15)+(i+1),'','secondary')).join(''):btn('go:0',icon('fit',16)+tr(isQ&&!d.pts.length?'Показать область':'Показать',isQ&&!d.pts.length?'Show area':'Locate'),'','secondary'))+'</div>'+
  (d.shots?.length?'<h3>'+tr('Схемы комнат','Room maps')+'</h3><div class="box">'+d.shots.map((s,i)=>link(s,tr('Схема ','Map ')+(i+1),'shot')).join('')+'</div>':'')+
@@ -95,19 +100,25 @@ function paint(){
  panX=Math.min(w*.88-25*zoom,Math.max(w*.12-(act===1?880:1255)*zoom,panX));
  panY=Math.min(h*.88-(act===1?150:35)*zoom,Math.max(h*.12-(act===3?690:605)*zoom,panY));
  $('#world').style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';
+ const heading=$('#mapTitle');
+ heading.hidden=!!selected||zoom>min*1.01||panY+[0,148,32,32][act]*zoom<112;
+ heading.innerHTML='<div><i></i>✦<i></i></div>'+[null,tr('Фарлум','Pharloom'),tr('Цитадель Песни','Citadel of Song'),tr('Бездна','Abyss')][act];
  const points=[],used=[],labels=[],items=[];
  function add(d,n=0){
   const [mx,my]=point(d,n),x=mx*zoom+panX,y=my*zoom+panY;
   if(x<-30||x>w+30||y<-34||y>h+34)return;
   const chosen=selected===d&&n===activePoint;
   const duplicate=points.find(p=>Math.abs(x-p.x)<1&&Math.abs(y-p.y)<1);
-  if(duplicate){duplicate.ids.push(d.id);return}
+  if(duplicate){if(!duplicate.chosen)duplicate.ids.push(d.id);return}
   const tiny=zoom<.74||kind(d)!=='a'&&!chosen;
   const size=tiny?32:43;
   if(!chosen&&used.some(b=>Math.hypot(x-b[0],y-b[1])<(size+b[2])*.48))return;
   used.push([x,y,size]);points.push({x,y,d,n,tiny,chosen,ids:[d.id]})
  }
- if(selected)add(selected,activePoint);
+ if(selected){
+  add(selected,activePoint);
+  selected.pts?.forEach((pt,n)=>{if(n!==activePoint)add(selected,n)})
+ }
  for(const t of [bells,quests,areas])for(const d of t){
   if(!eligible(d)||d===selected||!vis[kind(d)]||kind(d)==='q'&&!d.pts.length)continue;
   if(d.pts)d.pts.forEach((_,i)=>add(d,i));else add(d)
@@ -115,10 +126,10 @@ function paint(){
  for(const p of points){
   const {x,y,d,n,tiny,chosen,ids}=p;
   const label=title(d),half=label.length*3.85+9;
-  const quiet=tiny||x-half<0||x+half>w||labels.some(b=>Math.abs(x-b[0])<half+b[2]&&Math.abs(y-b[1])<25)||used.some(b=>Math.abs(x-b[0])<half+20&&Math.abs(y+38-b[1])<31);
+  const quiet=tiny&&(!small()||kind(d)!=='a')||x-half<0||x+half>w||labels.some(b=>Math.abs(x-b[0])<half+b[2]&&Math.abs(y-b[1])<25)||used.some(b=>Math.abs(x-b[0])<half+20&&Math.abs(y+38-b[1])<31);
   if(!quiet)labels.push([x,y,half]);
-  const marked=done.has(d.id);
-  items.push('<button class="pin '+(tiny?'compact ':'')+(quiet?'quiet ':'')+(chosen?'chosen ':'')+(marked?'checked':'')+'" data-pin="'+ids.join(',')+'" data-n="'+n+'" style="left:'+x+'px;top:'+y+'px;--c:'+col(d)+'" aria-label="'+label+'" title="'+label+'"><i>'+icon(marked?'check':ic(d),21)+'</i><span>'+label+'</span>'+(ids.length>1?'<em>'+ids.length+'</em>':'')+'</button>')
+  const marked=done.has(d.id);const numbered=d===selected&&d.pts?.length>1;
+  items.push('<button class="pin '+(tiny?'compact ':'')+(quiet?'quiet ':'')+(chosen?'chosen ':'')+(marked?'checked':'')+'" data-pin="'+ids.join(',')+'" data-n="'+n+'" style="left:'+x+'px;top:'+y+'px;--c:'+col(d)+'" aria-label="'+label+'" title="'+label+'"><i>'+icon(marked?'check':ic(d),21)+'</i><span>'+label+'</span>'+(numbered?'<em>'+(n+1)+'</em>':ids.length>1?'<em>'+ids.length+'</em>':'')+'</button>')
  }
  $('#pins').innerHTML=items.join('')
 }
@@ -219,5 +230,10 @@ document.onkeydown=e=>{
 };
 let seed=27;function rand(){return (seed=seed*16807%2147483647)/2147483647}
 $('#stars').innerHTML=Array.from({length:230},()=>'<b style="left:'+rand()*100+'%;top:'+rand()*100+'%;opacity:'+(.08+rand()*.6)+';transform:scale('+(.25+rand()*.96)+')"></b>').join('')+'<svg viewBox="0 0 1200 800" preserveAspectRatio="none" fill="none" stroke="#a78799" stroke-width=".8">'+Array.from({length:8},(_,i)=>'<path d="M'+(680+i*52)+' -50 Q 1110 '+(105+i*30)+' 1250 '+(355+i*40)+' M-20 '+(330+i*44)+' Q 210 720 '+(660+i*60)+' 850"/>').join('')+'</svg>';
-window.onresize=()=>{hide=small();panel();reset();if(selected)locate()};
+let wasSmall=small();
+window.onresize=()=>{
+ if(wasSmall!==small()){wasSmall=small();hide=small()&&!selected;panel()}
+ if(document.activeElement?.tagName==='INPUT')return;
+ if(selected)locate();else reset()
+};
 chrome();panel();reset();
