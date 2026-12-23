@@ -7,7 +7,7 @@ const mq=matchMedia('(max-width:820px)'),small=()=>mq.matches;
 let saved={};try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
 let L=saved.lang===1?1:0, act=[1,2,3].includes(saved.act)?saved.act:1,done=new Set((Array.isArray(saved.done)?saved.done:[]).filter(id=>by[id])),tab='a',selected=null,hide=small(),filter=0,cat=-1,query='',panX=0,panY=0,zoom=1,min=1,activePoint=0,back=[],prevScroll=0;
 by.q12.pts=[[1061.25,218.65]];
-let forceFinds=false;
+let forceFinds=false,animId=0,nearbyIds=null,resetArmed=false;
 const vis={a:true,q:false,b:false,f:true},tr=(r,e)=>L?e:r,title=d=>d.title[L],region=d=>by[d.area]||d,actLabel=a=>tr('Акт ','Act ')+['','I','II','III'][a],tabName=t=>t==='f'?tr('Находки','Finds'):t==='a'?tr('Локации','Areas'):tr('Задания','Quests'),eligible=d=>d.a<=act,kind=d=>d.cat==null?d.id[0]:'q',ic=d=>d.ic||(d.cat===7?'crown':'scroll'),col=d=>d.g?groups[d.g][3]:colors[ic(d)],count=list=>list.filter(d=>done.has(d.id)).length+' / '+list.length;
 const btn=(cmd,inner,tip='',cls='')=>'<button type="button" data-cmd="'+cmd+'" class="'+cls+'"'+(tip?' title="'+tip+'" aria-label="'+tip+'"':'')+'>'+inner+'</button>';
 const link=(url,txt,cls='')=>'<a class="'+cls+'" href="'+url+'" rel="noopener noreferrer" target="_blank">'+txt+' '+icon('out',14)+'</a>';
@@ -15,6 +15,18 @@ const medal=(d,size=20)=>'<i class="medal" style="--c:'+col(d)+'">'+icon(ic(d),s
 let timer;
 function toast(t){$('#notice').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#notice').textContent='',3500)}
 function persist(){try{localStorage.setItem(key,JSON.stringify({lang:L,act,done:[...done]}))}catch{toast(tr('Хранилище недоступно. Экспортируй прогресс.','Storage unavailable. Export your progress.'))}}
+function syncHash(){
+ const p=new URLSearchParams();
+ if(act!==1)p.set('act',act);
+ if(selected)p.set('item',selected.id);
+ else{
+  if(tab!=='a')p.set('tab',tab);
+  if(tab==='f'&&group)p.set('group',group);
+  if(tab==='f'&&place)p.set('place',place);
+ }
+ const h=p.toString(),next=h?'#'+h:location.pathname+location.search;
+ if((location.hash||location.pathname+location.search)!==next)history.replaceState(null,'',next);
+}
 function chrome(){
  document.documentElement.lang=L?'en':'ru';document.title='Silksong · '+tr('Атлас Фарлума','Pharloom Atlas');
  $('#subtitle').textContent=tr('Атлас Фарлума','Pharloom Atlas');
@@ -100,13 +112,14 @@ function panel(){
  if(finder)$('#place').onchange=e=>{place=e.target.value;vis.f=true;list();rows.scrollTop=0;chrome();frameResults()};
  list()
 }
-function frameResults(){
+function frameResults(smooth=true){
  if(!result.length){paint();return}
  const xs=result.map(d=>d.x),ys=result.map(d=>d.y);
  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
  const w=stage.clientWidth,h=stage.clientHeight-(small()?80:74);
- zoom=Math.max(min,Math.min(6,(w-50)/Math.max(1,maxX-minX),(h-50)/Math.max(1,maxY-minY)));
- panX=(w-(minX+maxX)*zoom)/2;panY=(h-(minY+maxY)*zoom)/2;paint()
+ const tz=Math.max(min,Math.min(6,(w-50)/Math.max(1,maxX-minX),(h-50)/Math.max(1,maxY-minY)));
+ const tx=(w-(minX+maxX)*tz)/2,ty=(h-(minY+maxY)*tz)/2;
+ if(smooth)animateTo(tz,tx,ty);else{zoom=tz;panX=tx;panY=ty;paint()}
 }
 const guides={
  mask:['Собери четыре осколка, чтобы получить ещё одну маску.','Collect four shards to gain a mask.'],
@@ -176,25 +189,38 @@ function detail(){
  btn('mark:'+d.id,icon(status?'check':'plus',18)+(status?tr(isQ?'Выполнено':typ==='b'?'Активирован':'Открыто',isQ?'Completed':typ==='b'?'Activated':'Discovered'):tr(isQ?'Отметить выполненным':typ==='b'?'Активировать':'Отметить открытой',isQ?'Mark complete':typ==='b'?'Activate':'Mark discovered')),'','primary '+(status?'done':''))+
  '<h3>'+tr('На карте','On the map')+'</h3><div class="box">'+(d.area?btn('open:'+d.area,icon('map',17)+title(region(d)),'','secondary'):'')+(d.pts?.length>1?d.pts.map((_,i)=>btn('go:'+i,icon('pin',15)+(i+1),'','secondary')).join(''):btn('go:0',icon('fit',16)+tr(isQ&&!d.pts.length?'Показать область':'Показать',isQ&&!d.pts.length?'Show area':'Locate'),'','secondary'))+'</div>'+
  (d.shots?.length?'<h3>'+tr('Схемы комнат','Room maps')+'</h3><div class="box">'+d.shots.map((s,i)=>link(s,tr('Схема ','Map ')+(i+1),'shot')).join('')+'</div>':'')+
- link('https://hollowknight.wiki/w/'+d.src,'Hollow Knight Wiki','source')+(typ==='a'?btn('region:'+d.id,icon('gem',16)+tr('Находки здесь','Finds here')+' · '+finds.filter(f=>f.area===d.id&&eligible(f)).length,'','secondary'):'')+(related.length?'<h3>'+tr('В этой области','In this area')+'</h3>'+related.map(entry).join(''):'')+'</article>';
+ link('https://hollowknight.wiki/w/'+d.src,'Hollow Knight Wiki','source')+(typ==='a'?btn('region:'+d.id,icon('gem',16)+tr('Находки здесь','Finds here')+' · '+count(finds.filter(f=>f.area===d.id&&eligible(f))),'','secondary'):'')+(related.length?'<h3>'+tr('В этой области','In this area')+'</h3>'+related.map(entry).join(''):'')+'</article>';
 }
 function point(d,n=0){return d.pts?.[n]||[region(d).x,region(d).y]}
-function reset(){
+function cancelAnim(){if(animId){cancelAnimationFrame(animId);animId=0}}
+function animateTo(tz,tx,ty,dur=240){
+ cancelAnim();
+ const sz=zoom,sx=panX,sy=panY,t0=performance.now();
+ if(Math.abs(tz-sz)<.001&&Math.abs(tx-sx)<.5&&Math.abs(ty-sy)<.5){zoom=tz;panX=tx;panY=ty;paint();return}
+ function step(now){
+  const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);
+  zoom=sz+(tz-sz)*e;panX=sx+(tx-sx)*e;panY=sy+(ty-sy)*e;paint();
+  if(p<1)animId=requestAnimationFrame(step);else animId=0;
+ }
+ animId=requestAnimationFrame(step);
+}
+function reset(smooth=false){
  const w=stage.clientWidth,h=stage.clientHeight,one=act===1;
  const rect=one?[455,377,910,494]:[635,360,1280,act===3?702:610];
  if(act===2)rect[1]=322;
  min=Math.max(.09,Math.min((w-22)/rect[2],(h-(small()?90:110))/rect[3]));
- zoom=min;panX=w/2-rect[0]*zoom;panY=h/2-rect[1]*zoom-24;
- paint()
+ const tz=min,tx=w/2-rect[0]*tz,ty=h/2-rect[1]*tz-24;
+ if(smooth)animateTo(tz,tx,ty);else{cancelAnim();zoom=tz;panX=tx;panY=ty;paint()}
 }
-function locate(){
+function locate(smooth=true){
  const [x,y]=point(selected,activePoint);
- zoom=Math.min(12,Math.max(min*1.4,zoom,selected.g?6:kind(selected)==='a'?2.3:4));
- panX=stage.clientWidth*.5-x*zoom;panY=(stage.clientHeight-(small()&&!hide?side.offsetHeight-45:60))*.48-y*zoom;
- paint()
+ const tz=Math.min(12,Math.max(min*1.4,zoom,selected.g?6:kind(selected)==='a'?2.3:4));
+ const tx=stage.clientWidth*.5-x*tz,ty=(stage.clientHeight-(small()&&!hide?side.offsetHeight-45:60))*.48-y*tz;
+ if(smooth)animateTo(tz,tx,ty);else{cancelAnim();zoom=tz;panX=tx;panY=ty;paint()}
 }
-function scale(f,x=stage.clientWidth/2,y=stage.clientHeight/2){
- const z=Math.max(min,Math.min(12,zoom*f));panX=x-(x-panX)*z/zoom;panY=y-(y-panY)*z/zoom;zoom=z;paint()
+function scale(f,x=stage.clientWidth/2,y=stage.clientHeight/2,smooth=false){
+ const z=Math.max(min,Math.min(12,zoom*f)),tx=x-(x-panX)*z/zoom,ty=y-(y-panY)*z/zoom;
+ if(smooth)animateTo(z,tx,ty,180);else{cancelAnim();panX=tx;panY=ty;zoom=z;paint()}
 }
 function paint(){
  const w=stage.clientWidth,h=stage.clientHeight;
@@ -261,22 +287,31 @@ function paint(){
  }
  $('#pins').innerHTML=items.join('')
 }
-function refresh(){chrome();panel();paint()}
-function openItem(id,n=0){
+function refresh(){chrome();panel();paint();syncHash()}
+function openItem(id,n=0,smooth=true){
  if(!selected)prevScroll=rows.scrollTop;
  if(selected&&selected.id!==id)back.push(selected.id);
- selected=by[id];activePoint=n;hide=false;panel();rows.scrollTop=0;locate()
+ selected=by[id];activePoint=n;hide=false;panel();rows.scrollTop=0;locate(smooth);syncHash()
 }
-function leave(){selected=null;back=[];hide=small();panel();rows.scrollTop=prevScroll;paint()}
+function leave(){selected=null;back=[];hide=small();panel();rows.scrollTop=prevScroll;paint();syncHash()}
 function modal(content){
  dialog.innerHTML=btn('close',icon('close',18),tr('Закрыть','Close'),'x')+content;
  if(!dialog.open)dialog.showModal()
+}
+function nearbyModal(ids,mx,my){
+ nearbyIds={ids,mx,my};
+ modal('<h2>'+tr('Рядом','Nearby')+' · '+ids.length+'</h2><div class="box nearby-actions">'+btn('zoom-cluster:'+mx+','+my,icon('plus',16)+tr('Приблизить участок','Zoom in here'),'','secondary')+'</div><div class="nearby-list">'+ids.map(id=>entry(by[id])).join('')+'</div>');
 }
 function info(){
  modal('<h2>'+tr('Атлас Фарлума','Pharloom Atlas')+'</h2><p>'+tr('Открой «Находки» и выбери категорию. Фильтры этой вкладки действуют и на карте. Цифра у метки раскрывает соседние точки. В других вкладках находки появляются при приближении. Координаты перенесены со схем сообщества. Акт учитывает область и известные условия. Точки журнала и ловли показывают одно из возможных мест. Счётчики включают альтернативы и разные режимы игры.','Open Finds and select a category. Filters on that tab also apply to the map. Numbered pins reveal nearby entries. On other tabs, zoom in to see finds. Positions are mapped from community data. Acts use area and known requirements. Journal and fishing pins show one possible spot. Counts include alternatives and game modes.')+'</p><p>'+tr('Масштабируй карту колёсиком или двумя пальцами. Приблизь участок, чтобы увидеть соседние метки. Слои внизу включаются независимо.','Use the wheel or pinch to zoom. Zoom closer to reveal nearby pins. Each layer toggles independently.')+'</p><p>'+tr('I акт — выборка ранних областей с карты II акта. В III акте показаны разрушения. Журнал накапливает предыдущие акты, включая пропускаемые и альтернативные просьбы. Не все 85 записей можно закрыть за одно прохождение.','Act I masks later regions on the Act II map. Act III shows the ruined world. The journal keeps earlier acts, including missable and alternate wishes. All 85 entries cannot be cleared in one run.')+'</p><p>'+tr('Значок локации обозначает область или вход. Задания отмечены у цели, заказчика или доски по схемам комнат. Если точку нельзя подтвердить, доступен переход к области.','Area pins indicate a region or an entrance. Quest pins show an objective, giver or board based on room maps. Unverified positions use area links only.')+'</p><p>'+tr('Фанатский проект. Карты и игра','Fan project. Game and maps')+' © Team Cherry. '+link('https://hollowknight.wiki/w/Areas_(Silksong)','Hollow Knight Wiki')+' · '+link('https://hollowknight.wiki/w/Wishes','Wishes')+' · '+link('https://hollowknight.wiki/w/Acts','Acts')+' · '+link('https://scripterswar.com/silksong/map','ScriptersWar · RainingChain & IdoManti')+' · '+link('https://pharloomcalculator.com/','Pharloom Calculator')+' · '+link('https://creativecommons.org/licenses/by-sa/3.0/','CC BY-SA 3.0')+'</p>')
 }
 function backup(){
- modal('<h2>'+tr('Мой прогресс','My progress')+'</h2><p>'+tr('Отметки хранятся в этом браузере. Для переноса на другое устройство сохрани файл и открой его там. Импорт добавит отметки к имеющимся.','Marks are stored in this browser. Export a file to move them to another device. Import merges marks with existing progress.')+'</p>'+[areas,quests.filter(d=>d.cat!==7),quests.filter(d=>d.cat===7),bells,finds].map((pool,i)=>'<div class="stats">'+[tabName('a'),tr('Просьбы','Wishes'),tr('Сюжет','Story'),tr('Колокола','Bells'),tabName('f')][i]+'<b>'+count(pool)+'</b></div>').join('')+'<div class="box">'+btn('export',tr('Сохранить файл','Export file'))+btn('import',tr('Загрузить','Import'))+'</div>')
+ const keyGroups=['mask','spool','locket','flea','journal'];
+ const keyBars=keyGroups.map(g=>{
+  const list=finds.filter(d=>d.g===g),got=list.filter(d=>done.has(d.id)).length;
+  return '<div class="prog-row"><div class="stats"><span>'+groups[g][L]+'</span><b>'+got+' / '+list.length+'</b></div><div class="bar"><i style="width:'+100*got/Math.max(1,list.length)+'%"></i></div></div>';
+ }).join('');
+ modal('<h2>'+tr('Мой прогресс','My progress')+'</h2><p>'+tr('Отметки хранятся в этом браузере. Для переноса на другое устройство сохрани файл и открой его там. Импорт добавит отметки к имеющимся.','Marks are stored in this browser. Export a file to move them to another device. Import merges marks with existing progress.')+'</p>'+[areas,quests.filter(d=>d.cat!==7),quests.filter(d=>d.cat===7),bells,finds].map((pool,i)=>'<div class="stats">'+[tabName('a'),tr('Просьбы','Wishes'),tr('Сюжет','Story'),tr('Колокола','Bells'),tabName('f')][i]+'<b>'+count(pool)+'</b></div>').join('')+'<h3>'+tr('Ключевые сборы','Key collectibles')+'</h3>'+keyBars+'<div class="box" style="margin-top:16px">'+btn('export',tr('Сохранить файл','Export file'))+btn('import',tr('Загрузить','Import'))+btn('reset-progress',resetArmed?tr('Точно сбросить?','Confirm reset?'):tr('Сбросить','Reset'),'','danger '+(resetArmed?'armed':''))+'</div>')
 }
 $('#file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
@@ -288,18 +323,20 @@ $('#file').onchange=async e=>{
  }catch{dialog.close();toast(tr('Файл прогресса не распознан','Invalid progress file'))}
  e.target.value=''
 };
+dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
+dialog.onclose=()=>{nearbyIds=null;resetArmed=false};
 document.addEventListener('click',e=>{
  const p=e.target.closest('[data-pin]');
  if(p){
-  const ids=p.dataset.pin.split(',');
+  const ids=p.dataset.pin.split(','),first=by[ids[0]],[mx,my]=point(first,+p.dataset.n);
   if(ids.length===1)openItem(ids[0],+p.dataset.n);
-  else modal('<h2>'+tr('Рядом','Nearby')+' · '+ids.length+'</h2>'+ids.map(id=>entry(by[id])).join(''));
+  else nearbyModal(ids,mx,my);
   return
  }
  const button=e.target.closest('[data-cmd]');if(!button)return;
  const [cmd,val]=button.dataset.cmd.split(':'),top=rows.scrollTop;
  switch(cmd){
-  case 'act':act=+val;group=place='';lastGroupScroll=0;selected=null;query='';back=[];filter=0;cat=-1;hide=small();persist();chrome();panel();rows.scrollTop=0;reset();break;
+  case 'act':act=+val;group=place='';lastGroupScroll=0;selected=null;query='';back=[];filter=0;cat=-1;hide=small();persist();chrome();panel();rows.scrollTop=0;reset(true);syncHash();break;
   case 'lang':L=1-L;persist();refresh();rows.scrollTop=top;break;
   case 'tab':
    if(tab!==val||val!=='f'){filter=0;cat=-1;query=group=place='';lastGroupScroll=0}
@@ -313,11 +350,29 @@ document.addEventListener('click',e=>{
    if(val)lastGroupScroll=top;
    group=val;vis.f=true;refresh();rows.scrollTop=val?0:lastGroupScroll;frameResults();break;
   case 'show':
-   vis.f=true;hide=small();chrome();panel();frameResults();break;
-  case 'hide':{const w=stage.clientWidth;hide=!hide;panel();if(!small()){if(zoom<=min*1.01)reset();else{panX+=(stage.clientWidth-w)/2;paint()}}break}
+   vis.f=true;hide=small();chrome();panel();frameResults();syncHash();break;
+  case 'hide':{const w=stage.clientWidth;hide=!hide;panel();if(!small()){if(zoom<=min*1.01)reset(true);else{panX+=(stage.clientWidth-w)/2;paint()}}break}
   case 'dismiss':leave();break;
-  case 'back':if(back.length){const id=back.pop();selected=by[id];activePoint=0;panel();rows.scrollTop=0;locate()}else leave();break;
-  case 'mark':done.has(val)?done.delete(val):done.add(val);persist();refresh();rows.scrollTop=top;if(dialog.open)dialog.close();break;
+  case 'back':if(back.length){const id=back.pop();selected=by[id];activePoint=0;panel();rows.scrollTop=0;locate();syncHash()}else leave();break;
+  case 'mark':
+   done.has(val)?done.delete(val):done.add(val);
+   persist();refresh();rows.scrollTop=top;
+   if(dialog.open){
+    if(nearbyIds)nearbyModal(nearbyIds.ids,nearbyIds.mx,nearbyIds.my);
+    else dialog.close();
+   }
+   break;
+  case 'zoom-cluster':{
+   const [mx,my]=val.split(',').map(Number);
+   dialog.close();
+   const tz=Math.min(12,Math.max(zoom*2.2,5.5));
+   animateTo(tz,stage.clientWidth*.5-mx*tz,(stage.clientHeight-(small()&&!hide?side.offsetHeight-45:60))*.48-my*tz);
+   break;
+  }
+  case 'reset-progress':
+   if(!resetArmed){resetArmed=true;backup();return}
+   resetArmed=false;done.clear();persist();refresh();backup();toast(tr('Прогресс сброшен','Progress reset'));
+   break;
   case 'filter':filter=+val;if(tab==='f')vis.f=true;refresh();rows.scrollTop=0;break;
   case 'go':activePoint=+val;if(small()){hide=true;panel()}locate();break;
   case 'open':dialog.close();openItem(val);break;
@@ -328,9 +383,9 @@ document.addEventListener('click',e=>{
    }else vis[val]=!vis[val];
    chrome();paint();
    break;
-  case 'in':scale(1.35);break;
-  case 'out':scale(1/1.35);break;
-  case 'fit':if(selected)leave();reset();break;
+  case 'in':scale(1.35,stage.clientWidth/2,stage.clientHeight/2,true);break;
+  case 'out':scale(1/1.35,stage.clientWidth/2,stage.clientHeight/2,true);break;
+  case 'fit':if(selected)leave();reset(true);break;
   case 'info':info();break;
   case 'save':backup();break;
   case 'close':dialog.close();break;
@@ -342,11 +397,12 @@ document.addEventListener('click',e=>{
 });
 const fingers=new Map();
 function coords(e){const r=stage.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
-stage.onwheel=e=>{e.preventDefault();scale(Math.exp(-Math.max(-300,Math.min(300,e.deltaY))*.0017),...coords(e))};
+stage.onwheel=e=>{e.preventDefault();cancelAnim();scale(Math.exp(-Math.max(-300,Math.min(300,e.deltaY))*.0017),...coords(e))};
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 let moved=false,start;
 stage.onpointerdown=e=>{
  if(e.button!==0)return;
+ cancelAnim();
  const pt=coords(e);
  if(!fingers.size){start=pt;moved=false}
  fingers.set(e.pointerId,pt);
@@ -367,12 +423,24 @@ stage.onpointerup=stage.onpointercancel=e=>fingers.delete(e.pointerId);
 stage.addEventListener('click',e=>{if(moved&&e.detail){e.stopPropagation();return}if(!e.target.closest('button')&&(selected||small()&&!hide))leave()},true);
 stage.ondblclick=e=>{if(!e.target.closest('button'))scale(1.8,...coords(e))};
 document.onkeydown=e=>{
- if(dialog.open||e.target.matches('input,select'))return;
+ if(dialog.open)return;
+ if(e.target.matches('input')){
+  if(e.key==='Escape'){if(query){query='';e.target.value='';list();paint()}else e.target.blur()}
+  return
+ }
+ if(e.target.matches('select'))return;
+ if(e.key==='/'){
+  e.preventDefault();
+  if(selected)leave();
+  if(hide){hide=false;panel()}
+  $('.search input')?.focus();
+  return
+ }
  if(e.key==='Escape'){if(!selected&&tab==='f'&&group&&!hide)$('.groupBack').click();else leave()}
- if(['+','='].includes(e.key))scale(1.3);
- if(e.key==='-')scale(1/1.3);
- if(e.key==='0')reset();
- if(e.key.startsWith('Arrow')){panX+=e.key==='ArrowLeft'?55:e.key==='ArrowRight'?-55:0;panY+=e.key==='ArrowUp'?55:e.key==='ArrowDown'?-55:0;paint()}
+ if(['+','='].includes(e.key))scale(1.3,stage.clientWidth/2,stage.clientHeight/2,true);
+ if(e.key==='-')scale(1/1.3,stage.clientWidth/2,stage.clientHeight/2,true);
+ if(e.key==='0')reset(true);
+ if(e.key.startsWith('Arrow')){cancelAnim();panX+=e.key==='ArrowLeft'?55:e.key==='ArrowRight'?-55:0;panY+=e.key==='ArrowUp'?55:e.key==='ArrowDown'?-55:0;paint()}
 };
 let seed=27;function rand(){return (seed=seed*16807%2147483647)/2147483647}
 $('#stars').innerHTML=Array.from({length:230},()=>'<b style="left:'+rand()*100+'%;top:'+rand()*100+'%;opacity:'+(.08+rand()*.6)+';transform:scale('+(.25+rand()*.96)+')"></b>').join('')+'<svg viewBox="0 0 1200 800" preserveAspectRatio="none" fill="none" stroke="#a78799" stroke-width=".8">'+Array.from({length:8},(_,i)=>'<path d="M'+(680+i*52)+' -50 Q 1110 '+(105+i*30)+' 1250 '+(355+i*40)+' M-20 '+(330+i*44)+' Q 210 720 '+(660+i*60)+' 850"/>').join('')+'</svg>';
@@ -382,4 +450,18 @@ window.onresize=()=>{
  if(document.activeElement?.tagName==='INPUT')return;
  if(selected)locate();else reset()
 };
-chrome();panel();reset();
+(function initFromHash(){
+ const p=new URLSearchParams(location.hash.slice(1));
+ const ha=+p.get('act');if([1,2,3].includes(ha))act=ha;
+ const itemId=p.get('item');
+ if(itemId&&by[itemId]){
+  if(by[itemId].a>act)act=by[itemId].a;
+  chrome();selected=by[itemId];hide=false;panel();reset(false);locate(false);
+  return;
+ }
+ const ht=p.get('tab');if(tabs.includes(ht))tab=ht;
+ const hg=p.get('group');if(tab==='f'&&hg&&groups[hg])group=hg;
+ const hp=p.get('place');if(tab==='f'&&hp&&by[hp]&&eligible(by[hp]))place=hp;
+ chrome();panel();
+ if(tab==='f'&&(group||place))frameResults(false);else reset(false);
+})();
